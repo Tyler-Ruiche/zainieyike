@@ -1,0 +1,10 @@
+{
+  "appid": "",
+  "projectname": "捏捏乐",
+  "compileType": "game",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}

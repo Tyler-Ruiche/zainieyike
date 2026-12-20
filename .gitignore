@@ -1,0 +1,4 @@
+node_modules/
+预览/
+.DS_Store
+*.log

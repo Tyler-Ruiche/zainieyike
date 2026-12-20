@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#e5c3a1">
+<title>再捏一颗 · 捏捏乐</title>
+<style>/* styles */</style></head>
+<body>
+<canvas id="wood" aria-hidden="true"></canvas>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 4v15q6-1 10 1 4-2 10-1V4q-5 0-10 2v14M5 9l3 .4M5 12l3 .4"/><path stroke="#b34831" d="M16 5v6l1-1 1 1V5"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3.5 8Q1 12 3.5 16M20.5 8Q23 12 20.5 16M11.5 17.5h1"/></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 9a8.5 8.5 0 1 1 .1 7"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="bag" viewBox="0 0 24 24"><path d="M5 7h14l1 13H4L5 7Z"/><path d="M5 10h14M9 7V5.5a3 3 0 0 1 6 0V7"/><path d="m11 4.5 1 1.5 1-1.5" stroke="#b34831"/></symbol>
+<symbol id="dual" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.6"/><circle cx="16" cy="12" r="3.6"/><path d="M4 6 2 8l2 2M20 6l2 2-2 2" stroke-width="1.8"/></symbol>
+<symbol id="diy" viewBox="0 0 24 24"><path d="M12 3.5C8.5 8.2 6 11.4 6 14.5a6 6 0 0 0 12 0c0-3.1-2.5-6.3-6-11Z"/><circle cx="10.2" cy="15.2" r="1.1" fill="currentColor" stroke="none"/><path d="M14 12.5a2.6 2.6 0 0 1 1 2.4" stroke-width="1.8"/></symbol>
+</svg>
+<main>
+<section id="play">
+<header>
+<button class="round" id="album" type="button"><svg><use href="#book"/></svg>图鉴</button>
+<div class="head-mid">
+<button id="count" type="button" title="轻点切换第一弹 / 第二弹"></button>
+<div class="title-row"><h1 id="title"></h1><span id="tag" hidden></span></div>
+</div>
+<button class="round" id="buzz" type="button" title="轻点切换震动，长按调整手感" aria-pressed="true"><svg><use href="#phone"/></svg>震动</button>
+</header>
+<div id="board">
+<canvas id="surface" width="864" height="864" aria-label="按住食物，单指揉捏或双指拉伸" role="application" tabindex="0"></canvas>
+<canvas id="touch" width="864" height="864"></canvas>
+</div>
+<div id="guide">
+<div id="hint" aria-live="polite"></div>
+<div id="pulse" hidden><b>震动节奏</b><canvas width="412" height="56" id="beat"></canvas></div>
+</div>
+<div id="tools" role="toolbar" aria-label="捏捏工具">
+<button id="bagBtn" type="button"><svg><use href="#bag"/></svg><span>拆袋</span></button>
+<button id="dualBtn" type="button" aria-pressed="false"><svg><use href="#dual"/></svg><span>双指</span></button>
+<button id="diyBtn" type="button"><svg><use href="#diy"/></svg><span>调馅</span></button>
+</div>
+<footer>
+<button id="reset" type="button"><svg><use href="#undo"/></svg>重捏</button>
+<button id="next" type="button">下一个<svg><use href="#go"/></svg></button>
+</footer>
+</section>
+<section id="shelf" hidden>
+<div class="bar"><button id="back" class="round" type="button" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>捏捏图鉴</h2><b id="score"></b></div>
+<nav></nav><div id="cards"></div>
+</section>
+</main>
+<dialog id="settings">
+<h2>捏捏手感 · 调馅</h2>
+<div class="opt-line"><span>震动</span><div id="strengths" class="seg" role="group" aria-label="震动强度"></div></div>
+<div id="sound" class="opt-line" role="group" aria-label="揉捏音效"><span>音效</span><div id="soundBtns" class="seg"></div></div>
+<div class="opt-block"><div class="opt-head">调馅</div><div id="fills" class="swatches" role="group" aria-label="调馅颜色"></div></div>
+<div class="opt-block"><div class="opt-head">换线</div><div id="threads" class="chips" role="group" aria-label="封口线样式"></div></div>
+<div class="opt-block"><div class="opt-head">气泡</div><div id="bubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
+<p id="support"></p>
+<button id="done" type="button">完成</button>
+</dialog>
+<output hidden id="toast"></output>
+<script>
+/* game */
+</script></body></html>

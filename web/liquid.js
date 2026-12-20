@@ -1,0 +1,161 @@
+// Liquid is stored as finite parcels. Only a newly opened pocket releases more.
+// A smooth surface is reconstructed from the parcels after the contact solve.
+const N=216,NN=N*N,field=()=>new Float32Array(NN);
+const stain=field(),depth=field(),mixing=field(),foam=field(),gloss=field();
+let drops=[],pockets=[],activeUntil=0,edgeLoad=[0,0,0,0];
+const bounds=Array.from({length:4},()=>new Float32Array(S));
+function seal(){
+ for(let k=0;k<4;k++){
+ let side=bounds[k];
+ for(let j=0;j<S;j++){
+ let t=clamp([(j-23)/386,(j-19)/377,(401-j)/367,(410-j)/381][k]);
+ let [x,y]=edge(k,t);side[j]=(k%2?x:y)+[21,-12,-12,12][k]
+ }}
+}
+seal();
+// Each welded seam yields locally, then relaxes after the load is removed.
+const walls=Array.from({length:4},()=>({center:216,stretch:0,speed:0,load:0,target:216}));
+function pressWall(k,pos,force){
+ let w=walls[k];
+ if(force>w.load){w.target=clamp(pos,67,367);w.load=force}
+}
+function updateWalls(ms){
+ let dt=clamp(ms/16.67,.2,2);
+ if(typeof isBagged==='function'&&!isBagged()){
+  for(let k=0;k<4;k++){
+   let w=walls[k];
+   w.center+=(216-w.center)*min(1,dt*.22);
+   w.speed*=0.6**dt;
+   w.stretch*=.72**dt;
+   w.load=0
+  }
+  return
+ }
+ for(let p of fingers.values()){
+ for(let k=0;k<4;k++){
+ let coord=k%2?p.y:p.x;
+ let gap=(k%2?p.x:p.y)-bounds[k][limitX(coord)];
+ if(k===1||k===2)gap=-gap;
+ pressWall(k,coord,clamp(1-gap/85)*p.depth)
+ }}
+ for(let k=0;k<4;k++){
+ let w=walls[k];
+ w.center+=(w.target-w.center)*min(1,dt*.31);
+ w.speed+=(w.load-w.stretch)*.14*dt;w.speed*=.69**dt;
+ w.stretch=clamp(w.stretch+w.speed*dt,-.14,1.06);
+ w.load=0
+ }
+}
+function limitX(x){return clamp(floor(x),0,431)}
+function confine(a,pad,dt){
+ if(typeof isBagged==='function'&&!isBagged()){
+  let lo=18+pad,hi=414-pad;
+  if(a.x<lo){a.x=lo;if(a.vx<0)a.vx*=-.18}
+  else if(a.x>hi){a.x=hi;if(a.vx>0)a.vx*=-.18}
+  if(a.y<lo){a.y=lo;if(a.vy<0)a.vy*=-.18}
+  else if(a.y>hi){a.y=hi;if(a.vy>0)a.vy*=-.18}
+  return
+ }
+ for(let k=0;k<4;k++){
+ let axis=k%2?'x':'y',v=k%2?'vx':'vy',other=k%2?'vy':'vx';
+ let s=k===1||k===2?-1:1;
+ let u=limitX(k%2?a.y:a.x),bar=bounds[k][u]+pad*s;
+ if((a[axis]-bar)*s>=0)continue;
+ let impulse=min(32,abs(a[v]));
+ let d=clamp((bar-a[axis])*s,0,20);
+ a[axis]=bar;
+ if(impulse>.42||d>1.5)pressWall(k,u,clamp(impulse*.23+d*.13));
+ if(a[v]*s<0)a[v]*=-.13;
+ a[other]+=clamp((impulse+d)*.29,0,4)*(u>216?1:-1)*dt;
+ edgeLoad[k]=min(1,edgeLoad[k]+(.024*max(0,impulse-.68)+.037*max(0,d-.9))*dt)
+ }
+}
+function releasePocket(x,y,mass,radius,dir,spread,now,delay=0){
+ if(!recipe.flow||!mass)return;
+ pockets.push({x,y,count:mass,i:0,r:radius,dir,spread,time:now+delay,period:clamp(310/mass,6,64)});
+ activeUntil=max(activeUntil,now+delay+1650)
+}
+function parcel(x,y,r,dir,speed){
+ if(drops.length>=148)return;
+ let p={x,y,r,vx:cos(dir)*speed,vy:sin(dir)*speed,m:range(.1,1),age:0};
+ confine(p,r*.55,0);drops.push(p)
+}
+function drawSurface(step){
+ depth.fill(0);mixing.fill(0);
+ for(let p of drops){
+ let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68;
+ let ry=rx*(index===0?.79:(mode==='chicken'||mode==='tanghulu'||mode==='melon'||mode==='ramune'||mode==='cornrib'||mode==='taro'||mode==='jelly')?.95:.91);
+ let cx=p.x*.5,cy=p.y*.5,fromX=max(1,floor(cx-rx)),toX=min(N-2,Math.ceil(cx+rx)),fromY=max(1,floor(cy-ry)),toY=min(N-2,Math.ceil(cy+ry));
+ for(let j=fromY;j<=toY;j++){
+ let w=1-((j-cy)/ry)**2;
+ for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
+ let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.082;if(v<=0)continue;
+ let h=v*v*.8;depth[k]+=h;mixing[k]+=h*p.m
+ }}
+ }
+}
+function moveFluid(now,ms){
+ let step=clamp(ms/16.67,.25,2.1);
+ for(let k=0;k<4;k++)edgeLoad[k]*=Math.pow(.85,step);
+ for(let e of pockets){
+ while(e.i<e.count&&now>=e.time){
+ let dir=e.dir+range(-1,1)*e.spread;
+ let speed=range(.42,1.95)*(1+.23*recipe.flow);
+ if(e.i%5===1)speed*=1.54;
+ let r=e.r*range(.73,1.19);
+ if(e.r<=14&&mode==='egg'){
+ speed*=.19;
+ expose(e.x,e.y,e.r*.65,e.r*1.15,0,1)
+ }
+ parcel(e.x+range(-4,4),e.y+range(-4,4),r,dir,speed);
+ e.i++;e.time+=e.period
+ }}
+ pockets=pockets.filter(p=>p.i<p.count);
+ if(!drops.length)return;
+ let flow=recipe.flow;
+ let unbagged=typeof isBagged==='function'&&!isBagged();
+ for(let a of drops){
+ a.age+=ms;
+ let friction=Math.pow((unbagged?.64:.706)+.094*flow,step);
+ a.vx*=friction;a.vy*=friction;
+ a.vy+=(unbagged?.07:.137)*flow*step*clamp(1-a.age/1060);
+ for(let p of fingers.values()){
+ let x=a.x-p.x,y=a.y-p.y,d=sqrt(x*x+y*y)+.04,q=clamp(1-d/93);
+ let eff=q*q*(.35+flow*.58)/step;
+ a.vx+=p.speedX*eff*.51;a.vy+=p.speedY*eff*.51;
+ let press=clamp(1-d/41)*.38*p.depth*step*clamp(1-(now-(p.opened||p.born))/480);
+ a.vx+=press*x/d;a.vy+=press*y/d
+ }
+ }
+ for(let i=0;i<drops.length;i++){
+ let a=drops[i];
+ for(let j=i+1;j<drops.length;j++){
+ let b=drops[j],x=a.x-b.x,y=a.y-b.y,r=(a.r+b.r)*.491;
+ let sq=x*x+y*y;if(sq>r*r*4.85)continue;
+ let d=sqrt(sq)+.05,q=clamp((r-d)/r,-.19,.89);
+ let f=q*(q>0?.46:.129)*step/d,dx=x*f,dy=y*f;
+ a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
+ }}
+ for(let a of drops){
+ let s=min(1,12/(.01+sqrt(a.vx*a.vx+a.vy*a.vy)));
+ a.x+=a.vx*s*step;a.y+=a.vy*s*step;
+ confine(a,2+a.r*.48,step)
+ }
+ drawSurface(step);
+ // A thin coating sticks to the food, bridging separated streams.
+ let memory=({egg:.38,peach:.41,berries:.39,potato:.3,chicken:.42,tanghulu:.36,melon:.38,ikura:.34,cornrib:.35,taro:.44,ramune:.28,jelly:.32})[mode]||.17;
+ for(let j=20;j<N-18;j++)for(let k=j*N+16;k<(j+1)*N-16;k++){
+ let prev=stain[k],z=depth[k];
+ if(z===0&&prev===0)continue;
+ let keep=max(prev*(1-.0005*step),min(memory,z*.39));
+ stain[k]=keep;depth[k]=z+keep;mixing[k]+=.35*keep
+ }
+}
+function resetLiquid(){
+ for(let w of walls){w.stretch=w.speed=w.load=0;w.target=w.center=216}
+ drops=[];pockets=[];activeUntil=0;depth.fill(0);stain.fill(0);mixing.fill(0);edgeLoad.fill(0);
+ for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
+ foam[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
+ gloss[k]=noise(x*.049,y*.065)
+ }
+}
