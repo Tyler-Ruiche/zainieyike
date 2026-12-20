@@ -1,0 +1,17 @@
+{
+  "description": "再捏一颗 · 脆皮捏捏乐 微信小程序",
+  "appid": "",
+  "projectname": "再捏一颗捏捏乐",
+  "compileType": "miniprogram",
+  "libVersion": "3.4.0",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true,
+    "enhance": true,
+    "minifyWXSS": true,
+    "minifyWXML": true
+  },
+  "condition": {}
+}

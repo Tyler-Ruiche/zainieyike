@@ -1,0 +1,463 @@
+<view class="root {{state.isDark ? 'dark' : ''}}">
+  <!-- Full-bleed procedural wood / bioluminescent backdrop -->
+  <canvas type="2d" id="wood" class="wood-bg"></canvas>
+
+  <!-- Play Stage (kept mounted to preserve Canvas 2D contexts) -->
+  <view class="play-layer {{shelfOpen ? 'is-hidden' : ''}}">
+    <!-- Top Header safely below WeChat capsule -->
+    <view class="header" style="top: {{headerTop}}px;">
+      <view class="round-btn" bindtap="openShelf" hover-class="btn-active">
+        <view class="ico ico-book"><view class="ico-book-mark"></view></view>
+        <text class="round-lbl">图鉴</text>
+      </view>
+
+      <view class="head-mid" bindtap="onCycleSeries" hover-class="soft-active">
+        <view class="count-row {{state.isExtra ? 'extra' : ''}}">
+          <text class="count-line" wx:if="{{!state.isExtra}}"></text>
+          <text wx:if="{{state.isExtra}}">再捏一颗</text>
+          <text class="series-pill" wx:if="{{state.isExtra}}">{{state.badge || '第二弹'}}</text>
+          <text class="count-num">{{state.countText}}</text>
+          <text class="count-line" wx:if="{{!state.isExtra}}"></text>
+        </view>
+        <view class="title-row">
+          <text class="title {{titleClass}}">{{state.name}}</text>
+          <text class="stamp-tag" wx:if="{{state.tag}}">{{state.tag}}</text>
+        </view>
+      </view>
+
+      <view class="round-btn {{state.level ? '' : 'is-off'}}" bindtap="onToggleBuzz" bindlongpress="openSettings" hover-class="btn-active">
+        <view class="ico ico-phone">
+          <view class="ico-phone-wave l"></view>
+          <view class="ico-phone-body"></view>
+          <view class="ico-phone-wave r"></view>
+          <view class="ico-slash" wx:if="{{!state.level}}"></view>
+        </view>
+        <text class="round-lbl">震动</text>
+      </view>
+    </view>
+
+    <!-- Centered Squishy Canvas Stage -->
+    <view class="board" style="width: {{boardSize}}px; height: {{boardSize}}px; top: {{boardTop}}px;">
+      <canvas
+        type="2d"
+        id="surface"
+        class="board-cv"
+        disable-scroll="true"
+        catchtouchstart="onTouchStart"
+        catchtouchmove="onTouchMove"
+        catchtouchend="onTouchEnd"
+        catchtouchcancel="onTouchCancel"
+      ></canvas>
+      <canvas type="2d" id="touch" class="board-cv touch-layer"></canvas>
+    </view>
+
+    <!-- Hint + Waveform Bar -->
+    <view class="guide {{toppingOpen ? 'is-fade' : ''}}" style="top: {{guideTop}}px;">
+      <text class="hint">{{hint}}</text>
+      <view class="pulse-row {{state.isExtra ? '' : 'is-hidden'}}">
+        <text class="pulse-lbl">震动节奏</text>
+        <canvas type="2d" id="beat" class="beat-cv"></canvas>
+      </view>
+    </view>
+
+    <!-- Floating Topping Shaker Bar -->
+    <view class="topping-bar" wx:if="{{toppingOpen}}" style="bottom: {{toppingBottom}}px;">
+      <view class="top-grid">
+        <view
+          wx:for="{{toppings}}"
+          wx:key="id"
+          class="top-pill {{state.activeTopping === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelectTopping"
+          hover-class="soft-active"
+        >
+          <view class="top-dot" style="background: radial-gradient(circle at 35% 30%, {{item.accent}}, {{item.color}});"></view>
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+      <view class="top-actions">
+        <view class="top-act" bindtap="onShakeOnce" hover-class="btn-active">摇一摇撒一勺</view>
+        <view class="top-act" bindtap="onClearToppings" hover-class="btn-active">清空小料</view>
+        <view class="top-act primary" bindtap="onFinishToppings" hover-class="btn-active">撒好了·开始捏</view>
+      </view>
+    </view>
+
+    <!-- 5-pill Tool Row -->
+    <view class="tools" style="bottom: {{toolsBottom}}px;">
+      <view class="tool-pill {{state.unbaggableHighlight ? 'highlight' : ''}}" bindtap="onToggleBag" hover-class="btn-active">
+        <view class="mini-ico mini-bag"></view>
+        <text>{{state.bagged ? '拆袋' : '套袋'}}</text>
+      </view>
+      <view class="tool-pill {{dualMode ? 'active-teal' : ''}}" bindtap="onToggleDual" hover-class="btn-active">
+        <view class="mini-ico mini-dual"></view>
+        <text>双指</text>
+      </view>
+      <view class="tool-pill {{toppingOpen ? 'active-warm' : ''}}" bindtap="onToggleToppingBar" hover-class="btn-active">
+        <view class="mini-ico mini-shaker"></view>
+        <text>加小料</text>
+      </view>
+      <view class="tool-pill" bindtap="openSettings" hover-class="btn-active">
+        <view class="mini-ico mini-drop"></view>
+        <text>调馅</text>
+      </view>
+      <view class="tool-pill pill-diy" bindtap="openStudio" hover-class="btn-active">
+        <text class="mini-star">✦</text>
+        <text>DIY</text>
+      </view>
+    </view>
+
+    <!-- Bottom Action Footer -->
+    <view class="footer" style="bottom: {{footerBottom}}px;">
+      <view class="foot-btn ghost" bindtap="onReset" hover-class="btn-active">
+        <text class="foot-ico">↺</text>
+        <text>重捏</text>
+      </view>
+      <view class="foot-btn primary" bindtap="onNext" hover-class="btn-active">
+        <text>下一个</text>
+        <text class="foot-ico arrow">→</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Catalog Overlay (捏捏图鉴) -->
+  <view class="shelf-layer" wx:if="{{shelfOpen}}">
+    <view class="shelf-bar" style="top: {{headerTop}}px;">
+      <view class="round-btn shelf-back" bindtap="closeShelf" hover-class="btn-active">
+        <text class="back-chev">‹</text>
+      </view>
+      <text class="shelf-title">捏捏图鉴</text>
+      <text class="shelf-score">{{shelfScore}}</text>
+    </view>
+
+    <scroll-view scroll-x="true" show-scrollbar="false" class="series-nav" style="top: {{headerTop + 54}}px;" enhanced="true">
+      <view class="nav-inner">
+        <view
+          wx:for="{{seriesTabs}}"
+          wx:key="key"
+          class="nav-pill {{activeSeriesKey === item.key && !searchQuery ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onSelectSeries"
+        >
+          <text>{{item.label}}</text>
+          <text class="nav-cnt">{{item.count}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="shelf-tools" style="top: {{headerTop + 94}}px;">
+      <input
+        class="search-input"
+        type="text"
+        confirm-type="search"
+        value="{{searchQuery}}"
+        placeholder="{{searchPlaceholder}}"
+        placeholder-class="search-ph"
+        bindinput="onSearchInput"
+      />
+      <view class="random-btn" bindtap="onRandomItem" hover-class="btn-active">随机一款</view>
+    </view>
+
+    <scroll-view
+      scroll-y="true"
+      show-scrollbar="false"
+      class="cards-scroll"
+      style="top: {{headerTop + 138}}px;"
+      bindscrolltolower="onLoadMoreCards"
+      lower-threshold="180"
+    >
+      <view class="diy-empty" wx:if="{{activeSeriesKey === 'diy' && !searchQuery && !filteredCount}}">
+        <text class="empty-txt">还没有亲手制作的史莱姆，快来调一颗专属脆皮吧！</text>
+        <view class="empty-cta" bindtap="onCreateFromEmpty" hover-class="btn-active">+ DIY 第一颗史莱姆</view>
+      </view>
+
+      <view class="empty-msg" wx:elif="{{!filteredCount}}">
+        <text>没有找到「{{searchQuery}}」相关的捏捏，换个词试试</text>
+      </view>
+
+      <view class="cards-grid" wx:else>
+        <view
+          wx:for="{{visibleCards}}"
+          wx:key="id"
+          class="tile {{item.isDark ? 'dark-tile' : ''}} {{item.id === state.index ? 'selected' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onPickItem"
+          hover-class="soft-active"
+        >
+          <text class="tile-badge" wx:if="{{item.tag}}">{{item.tag}}</text>
+          <view class="thumb-slot">
+            <image
+              wx:if="{{thumbMap[item.id]}}"
+              class="thumb-img"
+              mode="aspectFit"
+              src="{{thumbMap[item.id]}}"
+            ></image>
+            <view wx:else class="thumb-ph"></view>
+          </view>
+          <text class="tile-name">{{item.name}}</text>
+          <text class="tile-check" wx:if="{{item.tried}}">✓</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- Clean 调馅 & 手感 Modal (NO shell DIY / NO photo import) -->
+  <view class="modal-mask" wx:if="{{settingsOpen}}" catchtap="closeSettings">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">手感 · 调馅</text>
+      <scroll-view scroll-y="true" class="modal-scroll" show-scrollbar="false">
+        <view class="diy-sec">
+          <text class="sec-head">调馅配色</text>
+          <view class="swatch-row">
+            <view
+              wx:for="{{fillOptions}}"
+              wx:key="hex"
+              class="swatch-item {{diyFill === item.hex ? 'active' : ''}}"
+              data-hex="{{item.hex}}"
+              bindtap="onSelectFill"
+            >
+              <view class="swatch-dot" style="background: {{item.swatch}};"></view>
+              <text class="swatch-lbl">{{item.name}}</text>
+            </view>
+          </view>
+          <view class="sec-actions">
+            <view class="btn-swirl" bindtap="onSwirlMix" hover-class="btn-active">挤入混色</view>
+            <view class="btn-reset-mini" bindtap="onResetFill" hover-class="btn-active">恢复原馅</view>
+          </view>
+          <view class="opt-row compact">
+            <text class="opt-lbl">史莱姆稠度</text>
+            <view class="seg">
+              <view
+                wx:for="{{viscosityOptions}}"
+                wx:key="val"
+                class="seg-btn {{diyViscosity === item.val ? 'active' : ''}}"
+                data-val="{{item.val}}"
+                bindtap="onSelectViscosity"
+              >{{item.name}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="opt-row">
+          <text class="opt-lbl">震动</text>
+          <view class="seg">
+            <view
+              wx:for="{{levelOptions}}"
+              wx:key="val"
+              class="seg-btn {{state.level === item.val ? 'active' : ''}}"
+              data-val="{{item.val}}"
+              bindtap="onSelectLevel"
+            >{{item.name}}</view>
+          </view>
+        </view>
+
+        <view class="opt-row">
+          <text class="opt-lbl">音效</text>
+          <view class="seg">
+            <view
+              wx:for="{{soundOptions}}"
+              wx:key="val"
+              class="seg-btn {{state.soundLevel === item.val ? 'active' : ''}}"
+              data-val="{{item.val}}"
+              bindtap="onSelectSound"
+            >{{item.name}}</view>
+          </view>
+        </view>
+
+        <view class="opt-block">
+          <text class="sec-head">换线</text>
+          <view class="chips">
+            <view
+              wx:for="{{threadOptions}}"
+              wx:key="val"
+              class="chip {{diyThread === item.val ? 'active' : ''}}"
+              data-val="{{item.val}}"
+              bindtap="onSelectThread"
+            >
+              <view wx:if="{{item.val !== 'none'}}" class="chip-line" style="background: {{item.bg}};"></view>
+              <text>{{item.name}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="opt-row">
+          <text class="opt-lbl">气泡</text>
+          <view class="seg">
+            <view
+              wx:for="{{bubbleOptions}}"
+              wx:key="val"
+              class="seg-btn {{diyBubbles === item.val ? 'active' : ''}}"
+              data-val="{{item.val}}"
+              bindtap="onSelectBubbles"
+            >{{item.name}}</view>
+          </view>
+        </view>
+
+        <text class="haptic-note">{{hapticText}}</text>
+      </scroll-view>
+      <view class="modal-done" bindtap="closeSettings" hover-class="btn-active">完成</view>
+    </view>
+  </view>
+
+  <!-- Standalone DIY 自己的史莱姆 Studio -->
+  <view class="modal-mask studio-mask" wx:if="{{studioOpen}}" catchtap="closeStudio">
+    <view class="modal-card studio-card" catchtap="noop">
+      <view class="studio-head">
+        <text class="modal-title">DIY 自己的史莱姆</text>
+        <view class="studio-x" bindtap="closeStudio">×</view>
+      </view>
+
+      <scroll-view scroll-y="true" class="studio-scroll" show-scrollbar="false">
+        <view class="studio-preview-wrap {{studio.dark ? 'is-dark' : ''}}">
+          <canvas type="2d" id="diyPreview" class="studio-preview-cv"></canvas>
+        </view>
+
+        <view class="studio-name-row">
+          <text class="sec-head inline">起个名字</text>
+          <input
+            class="name-input"
+            type="text"
+            maxlength="10"
+            value="{{studio.name}}"
+            placeholder="例如：草莓脆皮泥"
+            bindinput="onStudioName"
+          />
+        </view>
+
+        <view class="diy-sec">
+          <text class="sec-head">造型</text>
+          <view class="chips">
+            <view
+              wx:for="{{shapeOptions}}"
+              wx:key="key"
+              class="chip {{studio.shapeKey === item.key ? 'active' : ''}}"
+              data-key="{{item.key}}"
+              bindtap="onStudioShape"
+            >{{item.name}}</view>
+          </view>
+        </view>
+
+        <view class="diy-sec">
+          <text class="sec-head">外层脆皮</text>
+          <view class="upload-row">
+            <view class="btn-upload" bindtap="onPickStudioShell" hover-class="btn-active">导入脆皮图片</view>
+            <image wx:if="{{studioShellPrev}}" class="diy-prev" mode="aspectFill" src="{{studioShellPrev}}"></image>
+            <view wx:if="{{studioShellPrev}}" class="btn-reset-mini" bindtap="onClearStudioShell">清除</view>
+          </view>
+          <view class="swatch-row">
+            <view
+              wx:for="{{studioShellColors}}"
+              wx:key="hex"
+              class="swatch-item {{studio.shellHex === item.hex ? 'active' : ''}}"
+              data-hex="{{item.hex}}"
+              bindtap="onStudioShellHex"
+            >
+              <view class="swatch-dot" style="background: {{item.swatch}};"></view>
+              <text class="swatch-lbl">{{item.name}}</text>
+            </view>
+          </view>
+          <view class="opt-row compact">
+            <text class="opt-lbl">质感</text>
+            <view class="seg">
+              <view
+                wx:for="{{styleOptions}}"
+                wx:key="key"
+                class="seg-btn {{studio.shellStyle === item.key ? 'active' : ''}}"
+                data-key="{{item.key}}"
+                bindtap="onStudioStyle"
+              >{{item.name}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="diy-sec">
+          <text class="sec-head">内部史莱姆</text>
+          <view class="upload-row">
+            <view class="btn-upload" bindtap="onPickStudioInner" hover-class="btn-active">导入内芯图片</view>
+            <image wx:if="{{studioInnerPrev}}" class="diy-prev" mode="aspectFill" src="{{studioInnerPrev}}"></image>
+            <view wx:if="{{studioInnerPrev}}" class="btn-reset-mini" bindtap="onClearStudioInner">清除</view>
+          </view>
+          <text class="sub-lbl">主色</text>
+          <view class="swatch-row">
+            <view
+              wx:for="{{studioFillColors}}"
+              wx:key="hex"
+              class="swatch-item {{studio.fillHex === item.hex ? 'active' : ''}}"
+              data-hex="{{item.hex}}"
+              bindtap="onStudioFillHex"
+            >
+              <view class="swatch-dot" style="background: {{item.swatch}};"></view>
+              <text class="swatch-lbl">{{item.name}}</text>
+            </view>
+          </view>
+          <text class="sub-lbl">混色辅色</text>
+          <view class="swatch-row">
+            <view
+              wx:for="{{studioFill2Colors}}"
+              wx:key="hex"
+              class="swatch-item {{studio.fillHex2 === item.hex ? 'active' : ''}}"
+              data-hex="{{item.hex}}"
+              bindtap="onStudioFill2Hex"
+            >
+              <view class="swatch-dot" style="background: {{item.swatch}};"></view>
+              <text class="swatch-lbl">{{item.name}}</text>
+            </view>
+          </view>
+          <view class="opt-row compact">
+            <text class="opt-lbl">稠度</text>
+            <view class="seg">
+              <view
+                wx:for="{{viscosityOptions}}"
+                wx:key="val"
+                class="seg-btn {{studio.viscosity === item.val ? 'active' : ''}}"
+                data-val="{{item.val}}"
+                bindtap="onStudioViscosity"
+              >{{item.name}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="diy-sec">
+          <text class="sec-head">包装与特效</text>
+          <view class="chips">
+            <view class="chip {{studio.bagged ? 'active' : ''}}" bindtap="onStudioToggleBag">套袋</view>
+            <view class="chip {{studio.dark ? 'active' : ''}}" bindtap="onStudioToggleDark">夜光</view>
+            <view class="chip {{studio.sparkles ? 'active' : ''}}" bindtap="onStudioToggleSpark">星闪</view>
+          </view>
+          <text class="sub-lbl">换线</text>
+          <view class="chips">
+            <view
+              wx:for="{{threadOptions}}"
+              wx:key="val"
+              class="chip {{studio.thread === item.val ? 'active' : ''}}"
+              data-val="{{item.val}}"
+              bindtap="onStudioThread"
+            >
+              <view wx:if="{{item.val !== 'none'}}" class="chip-line" style="background: {{item.bg}};"></view>
+              <text>{{item.name}}</text>
+            </view>
+          </view>
+          <view class="opt-row compact">
+            <text class="opt-lbl">气泡</text>
+            <view class="seg">
+              <view
+                wx:for="{{bubbleOptions}}"
+                wx:key="val"
+                class="seg-btn {{studio.bubbles === item.val ? 'active' : ''}}"
+                data-val="{{item.val}}"
+                bindtap="onStudioBubbles"
+              >{{item.name}}</view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="studio-foot">
+        <view class="studio-cancel" bindtap="closeStudio" hover-class="btn-active">取消</view>
+        <view class="studio-save" bindtap="onStudioSave" hover-class="btn-active">做好了 · 开捏</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Subtle Floating Toast -->
+  <view class="toast" wx:if="{{toast}}">{{toast}}</view>
+</view>

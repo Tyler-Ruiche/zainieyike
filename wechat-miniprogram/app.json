@@ -1,0 +1,15 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "navigationBarTitleText": "再捏一颗 · 捏捏乐",
+    "navigationBarBackgroundColor": "#e5c3a1",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#e5c3a1",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
