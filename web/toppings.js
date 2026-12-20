@@ -19,6 +19,21 @@ let shakerState = {
 
 let _topSeed = 0;
 let _topLastShake = 0, _topLastClink = 0, _topLastPop = 0, _topLastCrumble = 0;
+let _topLastPopBleed = 0, _topLastCaramelBleed = 0;
+
+function parseHexRgb(hex) {
+ if (!hex) return null;
+ let s = String(hex).trim().replace(/^#/, '');
+ if (/^[0-9a-fA-F]{3}$/.test(s)) {
+  s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+ }
+ if (!/^[0-9a-fA-F]{6}$/.test(s)) return null;
+ return [
+  parseInt(s.slice(0, 2), 16),
+  parseInt(s.slice(2, 4), 16),
+  parseInt(s.slice(4, 6), 16)
+ ];
+}
 
 const _popbobaPalette = [
  ['#ff7a29', '#ffe29a'],
@@ -441,6 +456,13 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
      spawned.push(dItem);
     }
     _topPopSound(now);
+    if (typeof injectColorDrops === 'function' && now - _topLastPopBleed >= 60) {
+     const rgb = parseHexRgb(a.color);
+     if (rgb) {
+      _topLastPopBleed = now;
+      try { injectColorDrops(a.x, a.y, rgb, 4, 18); } catch (_) {}
+     }
+    }
     break;
    }
 
@@ -458,6 +480,10 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
       accent: '#b46f38',
       age: 0
      });
+     if (typeof injectColorDrops === 'function' && now - _topLastCaramelBleed >= 220) {
+      _topLastCaramelBleed = now;
+      try { injectColorDrops(a.x, a.y, [96, 46, 20], 2, 14); } catch (_) {}
+     }
     }
    }
 

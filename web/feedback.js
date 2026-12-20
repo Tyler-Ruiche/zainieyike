@@ -1,5 +1,76 @@
 let level=Number(read('level')||2),soundOn=read('sound')!=='0',lastBuzz=-1e5,lastNoise=-1e5,lastCrack=-1e5,lastPress=-1e5,beatLog=[],pending=[],context,bank={},failed=false;
 let lastMotion=-1e5,previous={},activeClips=[],audioVoices=new Set();
+const hasVibrate=!mini&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function';
+const isIos=!mini&&typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
+let iosSwitchEl=null,lastIosPulse=0;
+const hapticKick={x:0,y:0,scale:0,ring:0,rx:216,ry:216};
+function ensureIosSwitch(){
+ if(mini||!isIos||typeof document==='undefined'||!document.body)return null;
+ if(iosSwitchEl&&iosSwitchEl.isConnected)return iosSwitchEl;
+ const lbl=document.createElement('label');
+ lbl.setAttribute('aria-hidden','true');
+ lbl.style.cssText='position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none';
+ const inp=document.createElement('input');
+ inp.type='checkbox';inp.setAttribute('switch','');
+ lbl.appendChild(inp);document.body.appendChild(lbl);
+ iosSwitchEl=inp;return iosSwitchEl
+}
+function touchHapticPulse(strength=.4){
+ if(mini||!level)return;
+ try{
+  if(hasVibrate){navigator.vibrate(Math.round(5+clamp(strength)*14));return}
+  if(isIos){
+   const now=Date.now();
+   if(now-lastIosPulse<45)return;
+   lastIosPulse=now;
+   const el=ensureIosSwitch();if(el)el.click()
+  }
+ }catch(_){}
+}
+function gamepadRumble(gain){
+ try{
+  if(mini||typeof navigator==='undefined'||typeof navigator.getGamepads!=='function')return;
+  const pads=navigator.getGamepads()||[];
+  for(let gp of pads){
+   const act=gp&&gp.vibrationActuator;
+   if(act&&typeof act.playEffect==='function'){
+    act.playEffect('dual-rumble',{duration:Math.round(14+gain*22),strongMagnitude:clamp(gain*.72),weakMagnitude:clamp(gain*.92)})
+   }
+  }
+ }catch(_){}
+}
+function synthHapticThump(gain){
+ if(mini||!level)return;
+ try{
+  if(!context){
+   const AC=window.AudioContext||window.webkitAudioContext;
+   if(!AC)return;
+   context=new AC()
+  }
+  if(context.state==='suspended')context.resume();
+  const t=context.currentTime,g=clamp(gain,.1,1);
+  const peak=clamp(g*([0,.16,.26,.38][level]||.26),.03,.42);
+  const f0=64+g*22,dur=.018+g*.018;
+  const osc=context.createOscillator(),lp=context.createBiquadFilter(),amp=context.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(f0,t);osc.frequency.exponentialRampToValueAtTime(36,t+dur);
+  lp.type='lowpass';lp.frequency.value=140;lp.Q.value=.7;
+  amp.gain.setValueAtTime(.0008,t);
+  amp.gain.linearRampToValueAtTime(peak,t+.0025);
+  amp.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  osc.connect(lp);lp.connect(amp);amp.connect(context.destination);
+  osc.start(t);osc.stop(t+dur+.006)
+ }catch(_){}
+}
+function getHapticStatusText(){
+ if(mini)return '手机短震已就绪，强度随设备而异。';
+ if(hasVibrate)return '已启用：设备马达短震 + 体感脉冲（低频 + 画面微震）。';
+ if(isIos)return '已启用：iPhone 线性马达（开关触感）+ 低频体感脉冲 + 画面微震。';
+ try{
+  const pads=(typeof navigator!=='undefined'&&typeof navigator.getGamepads==='function'&&navigator.getGamepads())||[];
+  for(let gp of pads)if(gp&&gp.vibrationActuator)return '已启用：手柄震动 + 低频体感脉冲 + 画面微震。'
+ }catch(_){}
+ return '已启用：通用体感震动（低频脉冲 + 画面微震），所有浏览器均可体验。'
+}
 const soundChoices=['关','轻声','标准'];
 let soundLevel=soundOn?(read('volume')==='2'?2:1):0;
 function setSound(i){
@@ -230,13 +301,14 @@ function synthCrumbleChunk(){
 }
 function stopFeedback(){
  pending=[];beatLog=[];activeClips=[];nextRub=-1e5;lastCrack=lastNoise=lastPress=lastMotion=-1e5;
+ hapticKick.x=hapticKick.y=hapticKick.scale=hapticKick.ring=0;
  if(mini){
  for(let a of Object.values(bank))try{a.stop();if(a.destroy)a.destroy()}catch(_){}
  bank={}
  }else{
  for(let a of audioVoices)try{a.stop()}catch(_){}
  audioVoices.clear();
- if(lastBuzz>0&&navigator.vibrate)try{navigator.vibrate(0)}catch(_){}
+ if(lastBuzz>0&&hasVibrate)try{navigator.vibrate(0)}catch(_){}
  }
 }
 let nextRub=-1e5;
@@ -251,14 +323,39 @@ function fire(strength,now){
  lastBuzz=now;
  let gain=clamp(strength*[0,.57,1,1.39][level],.1,1);
  beatLog.push([now,gain]);if(beatLog.length>28)beatLog.shift();
- const fail=()=>{if(!failed){failed=true;notify('设备暂不支持短震，保留音效和画面反馈')}};
- try{
+ // Tactile recoil impulse & ripple anchor for visual haptic feedback.
+ let fx=216,fy=216;
+ if(typeof fingers!=='undefined'&&fingers&&fingers.size>0){
+  const fp=fingers.values().next().value;
+  if(fp&&Number.isFinite(fp.x)&&Number.isFinite(fp.y)){fx=fp.x;fy=fp.y}
+ }
+ const ang=Math.atan2(fy-216,fx-216);
+ const kickMag=gain*1.9;
+ hapticKick.rx=fx;hapticKick.ry=fy;
+ hapticKick.x=clamp(hapticKick.x+cos(ang)*kickMag*.55+(Math.random()-.5)*gain*.9,-2.5,2.5);
+ hapticKick.y=clamp(hapticKick.y+sin(ang)*kickMag*.55+gain*1.05,-2.5,2.5);
+ hapticKick.scale=max(hapticKick.scale,clamp(gain*.014,.003,.014));
+ hapticKick.ring=max(hapticKick.ring,clamp(gain));
  if(mini){
- if(!api.vibrateShort)return fail();
- if(douyin)api.vibrateShort({fail});
- else api.vibrateShort({type:gain>.77?'heavy':gain>.42?'medium':'light',fail:()=>api.vibrateShort({fail})})
- }else if(navigator.vibrate)navigator.vibrate(Math.round(6+gain*22))
- }catch(_){fail()}
+  const fail=()=>{if(!failed){failed=true;notify('设备暂不支持短震，保留音效和画面反馈')}};
+  try{
+   if(!api.vibrateShort)return fail();
+   if(douyin)api.vibrateShort({fail});
+   else api.vibrateShort({type:gain>.77?'heavy':gain>.42?'medium':'light',fail:()=>api.vibrateShort({fail})})
+  }catch(_){fail()}
+  return
+ }
+ // Browser 4-tier universal haptics: never set failed=true when vibrate is absent.
+ if(hasVibrate){
+  const ms=Math.round(6+gain*22);
+  try{
+   if(strength>.72)navigator.vibrate([ms,14,Math.round(ms*.55)]);
+   else navigator.vibrate(ms)
+  }catch(_){try{navigator.vibrate(ms)}catch(_2){}}
+ }else{
+  gamepadRumble(gain);
+  synthHapticThump(gain)
+ }
 }
 // Strong impulses take precedence over fine friction. Never replay a backlog.
 function interval(){

@@ -2,6 +2,31 @@
 // A smooth surface is reconstructed from the parcels after the contact solve.
 const N=216,NN=N*N,field=()=>new Float32Array(NN);
 const stain=field(),depth=field(),mixing=field(),foam=field(),gloss=field();
+const mixR=field(),mixG=field(),mixB=field();
+const stainR=field(),stainG=field(),stainB=field();
+function blendPigment(r1,g1,b1,r2,g2,b2,t){
+ let s=1-t;
+ return [clamp(r1*s+r2*t,0,255),clamp(g1*s+g2*t,0,255),clamp(b1*s+b2*t,0,255)]
+}
+function sampleInitialParcelRgb(x,y,explicitRgb){
+ if(explicitRgb&&explicitRgb.length>=3){
+  return [clamp(explicitRgb[0]+range(-4,4),0,255),clamp(explicitRgb[1]+range(-4,4),0,255),clamp(explicitRgb[2]+range(-4,4),0,255)]
+ }
+ let [fr,fg,fb]=fill||[244,162,29];
+ if(inside){
+  let u=(clamp(floor(y),0,S-1)*S+clamp(floor(x),0,S-1))*4;
+  let rich=['bar','mint','crab','rice','taro','chicken','camera','jelly'].includes(mode)||(typeof darkItems!=='undefined'&&darkItems.has(index));
+  let wt=mode==='egg'?range(.12,.22):rich?range(.32,.48):.24;
+  [fr,fg,fb]=blendPigment(fr,fg,fb,inside[u],inside[u+1],inside[u+2],wt)
+ }
+ return [clamp(fr+range(-7,7),0,255),clamp(fg+range(-7,7),0,255),clamp(fb+range(-7,7),0,255)]
+}
+function sampleSlimeColor(x,y){
+ let gi=clamp(floor(x*.5),1,N-2),gj=clamp(floor(y*.5),1,N-2),k=gj*N+gi;
+ let d=depth[k];
+ if(d>.01)return [clamp(mixR[k]/d,0,255),clamp(mixG[k]/d,0,255),clamp(mixB[k]/d,0,255)];
+ return fill||[244,162,29]
+}
 let drops=[],pockets=[],activeUntil=0,edgeLoad=[0,0,0,0];
 const bounds=Array.from({length:4},()=>new Float32Array(S));
 function seal(){
@@ -75,13 +100,26 @@ function releasePocket(x,y,mass,radius,dir,spread,now,delay=0){
  pockets.push({x,y,count:mass,i:0,r:radius,dir,spread,time:now+delay,period:clamp(310/mass,6,64)});
  activeUntil=max(activeUntil,now+delay+1650)
 }
-function parcel(x,y,r,dir,speed){
- if(drops.length>=148)return;
- let p={x,y,r,vx:cos(dir)*speed,vy:sin(dir)*speed,m:range(.1,1),age:0};
+function parcel(x,y,r,dir,speed,rgb){
+ if(drops.length>=160)return;
+ let [cr,cg,cb]=sampleInitialParcelRgb(x,y,rgb);
+ let p={x,y,r,vx:cos(dir)*speed,vy:sin(dir)*speed,m:range(.1,1),age:0,cr,cg,cb};
  confine(p,r*.55,0);drops.push(p)
 }
+function injectColorDrops(x,y,rgb,count=10,radius=24){
+ if(!rgb||rgb.length<3||!count)return;
+ let overflow=drops.length+count-160;
+ if(overflow>0)drops.splice(0,overflow);
+ for(let i=0;i<count;i++){
+  let dir=rand()*TAU,sp=range(.55,2.25),rr=radius*range(.74,1.18);
+  let ox=x+range(-8,8),oy=y+range(-8,8);
+  parcel(ox,oy,rr,dir,sp,rgb)
+ }
+ activeUntil=max(activeUntil,Date.now()+2200);
+ if(drops.length)drawSurface(1)
+}
 function drawSurface(step){
- depth.fill(0);mixing.fill(0);
+ depth.fill(0);mixing.fill(0);mixR.fill(0);mixG.fill(0);mixB.fill(0);
  let visc=(typeof diyState!=='undefined'&&diyState.viscosity!==undefined)?diyState.viscosity:1;
  let dome=visc===0?.93:visc===2?1.12:1.04;
  for(let p of drops){
@@ -92,7 +130,8 @@ function drawSurface(step){
  let w=1-((j-cy)/ry)**2;
  for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
  let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.082;if(v<=0)continue;
- let h=v*v*.82;depth[k]+=h;mixing[k]+=h*p.m
+ let h=v*v*.82;depth[k]+=h;mixing[k]+=h*p.m;
+ mixR[k]+=h*p.cr;mixG[k]+=h*p.cg;mixB[k]+=h*p.cb
  }}
  }
 }
@@ -143,6 +182,13 @@ function moveFluid(now,ms){
  let d=sqrt(sq)+.05,q=clamp((r-d)/r,-.28,.89);
  let f=q*(q>0?.48:coh)*step/d,dx=x*f,dy=y*f;
  a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
+ if(d<r*1.55){
+  let relV=hypot(a.vx-b.vx,a.vy-b.vy),w=clamp(1-d/(r*1.55));
+  let rate=clamp((.004+relV*.018)*w*step,.002,.065)*.5;
+  let dr=(b.cr-a.cr)*rate,dg=(b.cg-a.cg)*rate,db=(b.cb-a.cb)*rate;
+  a.cr+=dr;a.cg+=dg;a.cb+=db;
+  b.cr-=dr;b.cg-=dg;b.cb-=db
+ }
  }}
  for(let a of drops){
  let s=min(1,12/(.01+sqrt(a.vx*a.vx+a.vy*a.vy)));
@@ -155,13 +201,22 @@ function moveFluid(now,ms){
  for(let j=20;j<N-18;j++)for(let k=j*N+16;k<(j+1)*N-16;k++){
  let prev=stain[k],z=depth[k];
  if(z===0&&prev===0)continue;
+ if(z>0){
+  let sr=mixR[k]/z,sg=mixG[k]/z,sb=mixB[k]/z;
+  let wIn=clamp(z/(z+prev+.08),0,1);
+  if(prev<=.001){stainR[k]=sr;stainG[k]=sg;stainB[k]=sb}
+  else{stainR[k]+=(sr-stainR[k])*wIn;stainG[k]+=(sg-stainG[k])*wIn;stainB[k]+=(sb-stainB[k])*wIn}
+ }
  let keep=max(prev*(1-.00045*step),min(memory,z*.42));
- stain[k]=keep;depth[k]=z+keep;mixing[k]+=.35*keep
+ stain[k]=keep;
+ mixR[k]+=stainR[k]*keep;mixG[k]+=stainG[k]*keep;mixB[k]+=stainB[k]*keep;
+ depth[k]=z+keep;mixing[k]+=.35*keep
  }
 }
 function resetLiquid(){
  for(let w of walls){w.stretch=w.speed=w.load=0;w.target=w.center=216}
  drops=[];pockets=[];activeUntil=0;depth.fill(0);stain.fill(0);mixing.fill(0);edgeLoad.fill(0);
+ mixR.fill(0);mixG.fill(0);mixB.fill(0);stainR.fill(0);stainG.fill(0);stainB.fill(0);
  for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
  foam[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
  gloss[k]=noise(x*.049,y*.065)

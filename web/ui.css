@@ -146,10 +146,11 @@ dialog:focus{outline:none}
 dialog::backdrop{background:#2d1a0a66;backdrop-filter:blur(5px)}
 dialog h2{font-size:21px;text-align:center;margin-bottom:12px}
 .diy-section{background:#f5e9cf70;border:1px solid #b2804e2e;border-radius:16px;padding:10px 11px;margin:10px 0}
-.diy-upload-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
-.diy-btn{font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:999px;background:var(--green);color:#fffcf1;white-space:nowrap}
-.diy-reset{font-size:12px;font-weight:650;padding:6px 9px;border-radius:999px;background:#efe2c899;color:#66452e;margin-left:auto;white-space:nowrap}
-.diy-prev{width:36px;height:36px;border-radius:9px;object-fit:cover;border:1.5px solid #b2804e55;flex:none;box-shadow:0 2px 6px #45291322}
+.diy-upload-row{display:flex;align-items:center;gap:6px;margin-bottom:9px;flex-wrap:nowrap}
+.diy-btn{font-size:11.5px;font-weight:700;padding:6px 9px;border-radius:999px;background:var(--green);color:#fffcf1;white-space:nowrap;flex:none}
+.diy-swirl{font-size:11.5px;font-weight:700;padding:6px 9px;border-radius:999px;background:linear-gradient(155deg,#d96c45,#ab3c24);color:#fffcf1;white-space:nowrap;flex:none;box-shadow:0 2px 6px #ab3c2433}
+.diy-reset{font-size:11.5px;font-weight:650;padding:6px 8px;border-radius:999px;background:#efe2c899;color:#66452e;margin-left:auto;white-space:nowrap;flex:none}
+.diy-prev{width:32px;height:32px;border-radius:8px;object-fit:cover;border:1.5px solid #b2804e55;flex:none;box-shadow:0 2px 6px #45291322}
 .diy-color-row{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .color-pick{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:650;color:#64432d;cursor:pointer;flex:none}
 .color-pick input[type=color]{width:28px;height:28px;border:2px solid #8a644244;border-radius:50%;padding:0;background:transparent;cursor:pointer;overflow:hidden}
@@ -178,6 +179,7 @@ dialog p{font-size:12px;line-height:1.45;color:#775942;margin:10px 0 12px}
 body.dark dialog{background:#1b2236;color:#e9fbff;border-color:rgba(107,232,242,.32);box-shadow:0 16px 48px rgba(0,0,0,.62)}
 body.dark .diy-section{background:rgba(36,48,76,.62);border-color:rgba(107,232,242,.22)}
 body.dark .diy-btn{background:#1e7a88;color:#fff}
+body.dark .diy-swirl{background:linear-gradient(155deg,#c95f7c,#8a2d50);color:#fff;box-shadow:0 2px 8px rgba(201,95,124,.35)}
 body.dark .diy-reset{background:rgba(52,68,104,.72);color:#cceaf2}
 body.dark .color-pick{color:#c9e8f0}
 body.dark .color-pick input[type=color]{border-color:rgba(107,232,242,.42)}

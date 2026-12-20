@@ -114,6 +114,7 @@ board.onpointerdown=e=>{
  }
  if(e.button!==0&&e.button!==2)return;
  e.preventDefault();
+ if(typeof touchHapticPulse==='function'&&(typeof activeTopping==='undefined'||!activeTopping))touchHapticPulse(.32);
  try{board.setPointerCapture(e.pointerId)}catch(_){}
  const [x,y,p]=coords(e);
  sendPointer(press,e.pointerId,x,y,p);
@@ -263,7 +264,8 @@ $('buzz').onpointerup=$('buzz').onpointercancel=$('buzz').onpointerleave=()=>cle
 $('buzz').oncontextmenu=e=>e.preventDefault();
 $('buzz').onclick=()=>{
  if(held){held=false;return}
- setLevel(level?0:2);notify(level?(navigator.vibrate?'震动已开启 · 长按调整手感':'浏览器不支持震动，请在小游戏中体验'):'震动已关闭 · 长按调整手感')
+ setLevel(level?0:2);
+ notify(level?(typeof getHapticStatusText==='function'?getHapticStatusText():'通用体感震动已开启'):'震动已关闭 · 长按调整手感')
 };
 const shellOptions=[
  ['原色','','conic-gradient(#e8c59e,#d2a679,#f2dec4,#c89868,#e8c59e)'],
@@ -346,6 +348,13 @@ $('innerFile').onchange=e=>{
   notify('已导入内芯图片')
  })
 };
+$('swirlBtn').onclick=()=>{
+ const raw=(typeof diyState!=='undefined'&&diyState.fillHex)||$('innerColor').value||'';
+ const hex=raw.replace(/^#/,'');
+ if(typeof dropColorSwirl==='function')dropColorSwirl(hex);
+ redraw(Date.now());wake();
+ notify('已挤入一勺新颜色，去揉匀混色吧！')
+};
 $('shellReset').onclick=()=>{
  applyDiy({shellImg:null,shellHex:''});
  $('shellPrev').removeAttribute('src');$('shellPrev').hidden=true;
@@ -394,7 +403,7 @@ function restoreDiy(){
 }
 function settings(){
  showLevel();showSound();showDiy();
- $('support').textContent=navigator.vibrate?'震动效果随设备而异。':'当前浏览器不支持震动。请在微信或抖音小游戏中体验手机震感。';
+ $('support').textContent=typeof getHapticStatusText==='function'?getHapticStatusText():'通用体感震动已开启（低频脉冲 + 画面微震）。';
  $('settings').showModal();
  try{$('settings').focus({preventScroll:true})}catch(_){$('settings').focus()}
 }
@@ -575,7 +584,7 @@ $('back').onclick=closeShelf;
 $('album').onclick=()=>{
  closeToppings(true);mirrCancel();
  $('play').hidden=true;$('shelf').hidden=false;
- $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（如 夜光、爆珠、草莓）';
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/草莓）';
  $('shelfSearch').value='';
  buildNav();
  shelf(getItemSeries(index).key)
@@ -596,7 +605,7 @@ document.onkeydown=e=>{
  else if(e.code==='KeyR'&&!e.repeat){e.preventDefault();choose(index)}
 };
 buildNav();
-$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（如 夜光、爆珠、草莓）';
+$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/草莓）';
 const savedLast=read('last');
 const parsedLast=savedLast!==undefined&&savedLast!==null&&savedLast!==''?Number(savedLast):NaN;
 const initialIndex=Number.isInteger(parsedLast)&&parsedLast>=0&&parsedLast<items.length?parsedLast:32;

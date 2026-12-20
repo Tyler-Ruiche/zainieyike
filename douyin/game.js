@@ -4480,6 +4480,31 @@ registerExtraItems([
 // A smooth surface is reconstructed from the parcels after the contact solve.
 const N=216,NN=N*N,field=()=>new Float32Array(NN);
 const stain=field(),depth=field(),mixing=field(),foam=field(),gloss=field();
+const mixR=field(),mixG=field(),mixB=field();
+const stainR=field(),stainG=field(),stainB=field();
+function blendPigment(r1,g1,b1,r2,g2,b2,t){
+ let s=1-t;
+ return [clamp(r1*s+r2*t,0,255),clamp(g1*s+g2*t,0,255),clamp(b1*s+b2*t,0,255)]
+}
+function sampleInitialParcelRgb(x,y,explicitRgb){
+ if(explicitRgb&&explicitRgb.length>=3){
+  return [clamp(explicitRgb[0]+range(-4,4),0,255),clamp(explicitRgb[1]+range(-4,4),0,255),clamp(explicitRgb[2]+range(-4,4),0,255)]
+ }
+ let [fr,fg,fb]=fill||[244,162,29];
+ if(inside){
+  let u=(clamp(floor(y),0,S-1)*S+clamp(floor(x),0,S-1))*4;
+  let rich=['bar','mint','crab','rice','taro','chicken','camera','jelly'].includes(mode)||(typeof darkItems!=='undefined'&&darkItems.has(index));
+  let wt=mode==='egg'?range(.12,.22):rich?range(.32,.48):.24;
+  [fr,fg,fb]=blendPigment(fr,fg,fb,inside[u],inside[u+1],inside[u+2],wt)
+ }
+ return [clamp(fr+range(-7,7),0,255),clamp(fg+range(-7,7),0,255),clamp(fb+range(-7,7),0,255)]
+}
+function sampleSlimeColor(x,y){
+ let gi=clamp(floor(x*.5),1,N-2),gj=clamp(floor(y*.5),1,N-2),k=gj*N+gi;
+ let d=depth[k];
+ if(d>.01)return [clamp(mixR[k]/d,0,255),clamp(mixG[k]/d,0,255),clamp(mixB[k]/d,0,255)];
+ return fill||[244,162,29]
+}
 let drops=[],pockets=[],activeUntil=0,edgeLoad=[0,0,0,0];
 const bounds=Array.from({length:4},()=>new Float32Array(S));
 function seal(){
@@ -4553,13 +4578,26 @@ function releasePocket(x,y,mass,radius,dir,spread,now,delay=0){
  pockets.push({x,y,count:mass,i:0,r:radius,dir,spread,time:now+delay,period:clamp(310/mass,6,64)});
  activeUntil=max(activeUntil,now+delay+1650)
 }
-function parcel(x,y,r,dir,speed){
- if(drops.length>=148)return;
- let p={x,y,r,vx:cos(dir)*speed,vy:sin(dir)*speed,m:range(.1,1),age:0};
+function parcel(x,y,r,dir,speed,rgb){
+ if(drops.length>=160)return;
+ let [cr,cg,cb]=sampleInitialParcelRgb(x,y,rgb);
+ let p={x,y,r,vx:cos(dir)*speed,vy:sin(dir)*speed,m:range(.1,1),age:0,cr,cg,cb};
  confine(p,r*.55,0);drops.push(p)
 }
+function injectColorDrops(x,y,rgb,count=10,radius=24){
+ if(!rgb||rgb.length<3||!count)return;
+ let overflow=drops.length+count-160;
+ if(overflow>0)drops.splice(0,overflow);
+ for(let i=0;i<count;i++){
+  let dir=rand()*TAU,sp=range(.55,2.25),rr=radius*range(.74,1.18);
+  let ox=x+range(-8,8),oy=y+range(-8,8);
+  parcel(ox,oy,rr,dir,sp,rgb)
+ }
+ activeUntil=max(activeUntil,Date.now()+2200);
+ if(drops.length)drawSurface(1)
+}
 function drawSurface(step){
- depth.fill(0);mixing.fill(0);
+ depth.fill(0);mixing.fill(0);mixR.fill(0);mixG.fill(0);mixB.fill(0);
  let visc=(typeof diyState!=='undefined'&&diyState.viscosity!==undefined)?diyState.viscosity:1;
  let dome=visc===0?.93:visc===2?1.12:1.04;
  for(let p of drops){
@@ -4570,7 +4608,8 @@ function drawSurface(step){
  let w=1-((j-cy)/ry)**2;
  for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
  let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.082;if(v<=0)continue;
- let h=v*v*.82;depth[k]+=h;mixing[k]+=h*p.m
+ let h=v*v*.82;depth[k]+=h;mixing[k]+=h*p.m;
+ mixR[k]+=h*p.cr;mixG[k]+=h*p.cg;mixB[k]+=h*p.cb
  }}
  }
 }
@@ -4621,6 +4660,13 @@ function moveFluid(now,ms){
  let d=sqrt(sq)+.05,q=clamp((r-d)/r,-.28,.89);
  let f=q*(q>0?.48:coh)*step/d,dx=x*f,dy=y*f;
  a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
+ if(d<r*1.55){
+  let relV=hypot(a.vx-b.vx,a.vy-b.vy),w=clamp(1-d/(r*1.55));
+  let rate=clamp((.004+relV*.018)*w*step,.002,.065)*.5;
+  let dr=(b.cr-a.cr)*rate,dg=(b.cg-a.cg)*rate,db=(b.cb-a.cb)*rate;
+  a.cr+=dr;a.cg+=dg;a.cb+=db;
+  b.cr-=dr;b.cg-=dg;b.cb-=db
+ }
  }}
  for(let a of drops){
  let s=min(1,12/(.01+sqrt(a.vx*a.vx+a.vy*a.vy)));
@@ -4633,13 +4679,22 @@ function moveFluid(now,ms){
  for(let j=20;j<N-18;j++)for(let k=j*N+16;k<(j+1)*N-16;k++){
  let prev=stain[k],z=depth[k];
  if(z===0&&prev===0)continue;
+ if(z>0){
+  let sr=mixR[k]/z,sg=mixG[k]/z,sb=mixB[k]/z;
+  let wIn=clamp(z/(z+prev+.08),0,1);
+  if(prev<=.001){stainR[k]=sr;stainG[k]=sg;stainB[k]=sb}
+  else{stainR[k]+=(sr-stainR[k])*wIn;stainG[k]+=(sg-stainG[k])*wIn;stainB[k]+=(sb-stainB[k])*wIn}
+ }
  let keep=max(prev*(1-.00045*step),min(memory,z*.42));
- stain[k]=keep;depth[k]=z+keep;mixing[k]+=.35*keep
+ stain[k]=keep;
+ mixR[k]+=stainR[k]*keep;mixG[k]+=stainG[k]*keep;mixB[k]+=stainB[k]*keep;
+ depth[k]=z+keep;mixing[k]+=.35*keep
  }
 }
 function resetLiquid(){
  for(let w of walls){w.stretch=w.speed=w.load=0;w.target=w.center=216}
  drops=[];pockets=[];activeUntil=0;depth.fill(0);stain.fill(0);mixing.fill(0);edgeLoad.fill(0);
+ mixR.fill(0);mixG.fill(0);mixB.fill(0);stainR.fill(0);stainG.fill(0);stainB.fill(0);
  for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
  foam[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
  gloss[k]=noise(x*.049,y*.065)
@@ -4667,6 +4722,21 @@ let shakerState = {
 
 let _topSeed = 0;
 let _topLastShake = 0, _topLastClink = 0, _topLastPop = 0, _topLastCrumble = 0;
+let _topLastPopBleed = 0, _topLastCaramelBleed = 0;
+
+function parseHexRgb(hex) {
+ if (!hex) return null;
+ let s = String(hex).trim().replace(/^#/, '');
+ if (/^[0-9a-fA-F]{3}$/.test(s)) {
+  s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+ }
+ if (!/^[0-9a-fA-F]{6}$/.test(s)) return null;
+ return [
+  parseInt(s.slice(0, 2), 16),
+  parseInt(s.slice(2, 4), 16),
+  parseInt(s.slice(4, 6), 16)
+ ];
+}
 
 const _popbobaPalette = [
  ['#ff7a29', '#ffe29a'],
@@ -5089,6 +5159,13 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
      spawned.push(dItem);
     }
     _topPopSound(now);
+    if (typeof injectColorDrops === 'function' && now - _topLastPopBleed >= 60) {
+     const rgb = parseHexRgb(a.color);
+     if (rgb) {
+      _topLastPopBleed = now;
+      try { injectColorDrops(a.x, a.y, rgb, 4, 18); } catch (_) {}
+     }
+    }
     break;
    }
 
@@ -5106,6 +5183,10 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
       accent: '#b46f38',
       age: 0
      });
+     if (typeof injectColorDrops === 'function' && now - _topLastCaramelBleed >= 220) {
+      _topLastCaramelBleed = now;
+      try { injectColorDrops(a.x, a.y, [96, 46, 20], 2, 14); } catch (_) {}
+     }
     }
    }
 
@@ -5416,6 +5497,77 @@ function drawShaker(t, now) {
 
 let level=Number(read('level')||2),soundOn=read('sound')!=='0',lastBuzz=-1e5,lastNoise=-1e5,lastCrack=-1e5,lastPress=-1e5,beatLog=[],pending=[],context,bank={},failed=false;
 let lastMotion=-1e5,previous={},activeClips=[],audioVoices=new Set();
+const hasVibrate=!mini&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function';
+const isIos=!mini&&typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
+let iosSwitchEl=null,lastIosPulse=0;
+const hapticKick={x:0,y:0,scale:0,ring:0,rx:216,ry:216};
+function ensureIosSwitch(){
+ if(mini||!isIos||typeof document==='undefined'||!document.body)return null;
+ if(iosSwitchEl&&iosSwitchEl.isConnected)return iosSwitchEl;
+ const lbl=document.createElement('label');
+ lbl.setAttribute('aria-hidden','true');
+ lbl.style.cssText='position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none';
+ const inp=document.createElement('input');
+ inp.type='checkbox';inp.setAttribute('switch','');
+ lbl.appendChild(inp);document.body.appendChild(lbl);
+ iosSwitchEl=inp;return iosSwitchEl
+}
+function touchHapticPulse(strength=.4){
+ if(mini||!level)return;
+ try{
+  if(hasVibrate){navigator.vibrate(Math.round(5+clamp(strength)*14));return}
+  if(isIos){
+   const now=Date.now();
+   if(now-lastIosPulse<45)return;
+   lastIosPulse=now;
+   const el=ensureIosSwitch();if(el)el.click()
+  }
+ }catch(_){}
+}
+function gamepadRumble(gain){
+ try{
+  if(mini||typeof navigator==='undefined'||typeof navigator.getGamepads!=='function')return;
+  const pads=navigator.getGamepads()||[];
+  for(let gp of pads){
+   const act=gp&&gp.vibrationActuator;
+   if(act&&typeof act.playEffect==='function'){
+    act.playEffect('dual-rumble',{duration:Math.round(14+gain*22),strongMagnitude:clamp(gain*.72),weakMagnitude:clamp(gain*.92)})
+   }
+  }
+ }catch(_){}
+}
+function synthHapticThump(gain){
+ if(mini||!level)return;
+ try{
+  if(!context){
+   const AC=window.AudioContext||window.webkitAudioContext;
+   if(!AC)return;
+   context=new AC()
+  }
+  if(context.state==='suspended')context.resume();
+  const t=context.currentTime,g=clamp(gain,.1,1);
+  const peak=clamp(g*([0,.16,.26,.38][level]||.26),.03,.42);
+  const f0=64+g*22,dur=.018+g*.018;
+  const osc=context.createOscillator(),lp=context.createBiquadFilter(),amp=context.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(f0,t);osc.frequency.exponentialRampToValueAtTime(36,t+dur);
+  lp.type='lowpass';lp.frequency.value=140;lp.Q.value=.7;
+  amp.gain.setValueAtTime(.0008,t);
+  amp.gain.linearRampToValueAtTime(peak,t+.0025);
+  amp.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  osc.connect(lp);lp.connect(amp);amp.connect(context.destination);
+  osc.start(t);osc.stop(t+dur+.006)
+ }catch(_){}
+}
+function getHapticStatusText(){
+ if(mini)return '手机短震已就绪，强度随设备而异。';
+ if(hasVibrate)return '已启用：设备马达短震 + 体感脉冲（低频 + 画面微震）。';
+ if(isIos)return '已启用：iPhone 线性马达（开关触感）+ 低频体感脉冲 + 画面微震。';
+ try{
+  const pads=(typeof navigator!=='undefined'&&typeof navigator.getGamepads==='function'&&navigator.getGamepads())||[];
+  for(let gp of pads)if(gp&&gp.vibrationActuator)return '已启用：手柄震动 + 低频体感脉冲 + 画面微震。'
+ }catch(_){}
+ return '已启用：通用体感震动（低频脉冲 + 画面微震），所有浏览器均可体验。'
+}
 const soundChoices=['关','轻声','标准'];
 let soundLevel=soundOn?(read('volume')==='2'?2:1):0;
 function setSound(i){
@@ -5646,13 +5798,14 @@ function synthCrumbleChunk(){
 }
 function stopFeedback(){
  pending=[];beatLog=[];activeClips=[];nextRub=-1e5;lastCrack=lastNoise=lastPress=lastMotion=-1e5;
+ hapticKick.x=hapticKick.y=hapticKick.scale=hapticKick.ring=0;
  if(mini){
  for(let a of Object.values(bank))try{a.stop();if(a.destroy)a.destroy()}catch(_){}
  bank={}
  }else{
  for(let a of audioVoices)try{a.stop()}catch(_){}
  audioVoices.clear();
- if(lastBuzz>0&&navigator.vibrate)try{navigator.vibrate(0)}catch(_){}
+ if(lastBuzz>0&&hasVibrate)try{navigator.vibrate(0)}catch(_){}
  }
 }
 let nextRub=-1e5;
@@ -5667,14 +5820,39 @@ function fire(strength,now){
  lastBuzz=now;
  let gain=clamp(strength*[0,.57,1,1.39][level],.1,1);
  beatLog.push([now,gain]);if(beatLog.length>28)beatLog.shift();
- const fail=()=>{if(!failed){failed=true;notify('设备暂不支持短震，保留音效和画面反馈')}};
- try{
+ // Tactile recoil impulse & ripple anchor for visual haptic feedback.
+ let fx=216,fy=216;
+ if(typeof fingers!=='undefined'&&fingers&&fingers.size>0){
+  const fp=fingers.values().next().value;
+  if(fp&&Number.isFinite(fp.x)&&Number.isFinite(fp.y)){fx=fp.x;fy=fp.y}
+ }
+ const ang=Math.atan2(fy-216,fx-216);
+ const kickMag=gain*1.9;
+ hapticKick.rx=fx;hapticKick.ry=fy;
+ hapticKick.x=clamp(hapticKick.x+cos(ang)*kickMag*.55+(Math.random()-.5)*gain*.9,-2.5,2.5);
+ hapticKick.y=clamp(hapticKick.y+sin(ang)*kickMag*.55+gain*1.05,-2.5,2.5);
+ hapticKick.scale=max(hapticKick.scale,clamp(gain*.014,.003,.014));
+ hapticKick.ring=max(hapticKick.ring,clamp(gain));
  if(mini){
- if(!api.vibrateShort)return fail();
- if(douyin)api.vibrateShort({fail});
- else api.vibrateShort({type:gain>.77?'heavy':gain>.42?'medium':'light',fail:()=>api.vibrateShort({fail})})
- }else if(navigator.vibrate)navigator.vibrate(Math.round(6+gain*22))
- }catch(_){fail()}
+  const fail=()=>{if(!failed){failed=true;notify('设备暂不支持短震，保留音效和画面反馈')}};
+  try{
+   if(!api.vibrateShort)return fail();
+   if(douyin)api.vibrateShort({fail});
+   else api.vibrateShort({type:gain>.77?'heavy':gain>.42?'medium':'light',fail:()=>api.vibrateShort({fail})})
+  }catch(_){fail()}
+  return
+ }
+ // Browser 4-tier universal haptics: never set failed=true when vibrate is absent.
+ if(hasVibrate){
+  const ms=Math.round(6+gain*22);
+  try{
+   if(strength>.72)navigator.vibrate([ms,14,Math.round(ms*.55)]);
+   else navigator.vibrate(ms)
+  }catch(_){try{navigator.vibrate(ms)}catch(_2){}}
+ }else{
+  gamepadRumble(gain);
+  synthHapticThump(gain)
+ }
 }
 // Strong impulses take precedence over fine friction. Never replay a backlog.
 function interval(){
@@ -5859,8 +6037,12 @@ function setDiy(patch){
  let prevBubbles=diyState.bubbles;
  Object.assign(diyState,patch);
  if(items[index])fill=hexToRgb(diyState.fillHex||items[index][5]);
- let texChanged=patch.shellHex!==undefined||patch.shellImg!==undefined||patch.innerImg!==undefined||patch.fillHex!==undefined;
- if(texChanged&&scene){
+ let swirlInject=patch.fillHex!==undefined&&patch.fillHex&&broken>0&&drops.length>0&&patch.shellHex===undefined&&patch.shellImg===undefined&&patch.innerImg===undefined;
+ let texChanged=patch.shellHex!==undefined||patch.shellImg!==undefined||patch.innerImg!==undefined||(patch.fillHex!==undefined&&!swirlInject);
+ if(swirlInject&&typeof injectColorDrops==='function'){
+  injectColorDrops(216+range(-24,24),216+range(-20,20),hexToRgb(patch.fillHex),16,26);
+  if(scene&&body&&rgba)rebuild(Date.now())
+ }else if(texChanged&&scene){
   rebuildDiyTextures();
   if(broken>0&&body&&rgba)rebuild(Date.now())
  }
@@ -5870,6 +6052,22 @@ function setDiy(patch){
   for(let i=0;i<n;i++)spawnBubbles(range(92,340),range(190,356),1,16,patch.bubbles>=2?1.15:.82);
   activeUntil=max(activeUntil,Date.now()+2600)
  }
+ wake()
+}
+function dropColorSwirl(hex){
+ let rgb=hexToRgb(hex||diyState.fillHex||(items[index]&&items[index][5])||'f4a21d');
+ let pts=[...fingers.values()];
+ let cx=pts.length?pts[0].x:216+range(-28,28);
+ let cy=pts.length?pts[0].y:216+range(-24,24);
+ broken=max(broken,1);
+ if(drops.length===0){
+  expose(cx,cy,38,34,0,.85);
+  if(hard)splitShell(cx,cy,32,1)
+ }
+ if(typeof injectColorDrops==='function')injectColorDrops(cx,cy,rgb,18,26);
+ if(typeof trackPlaySession==='function')trackPlaySession();
+ sfx('squish',.35);buzz(.32);
+ if(scene&&body&&rgba)rebuild(Date.now());
  wake()
 }
 function toggleBag(open){
@@ -6044,6 +6242,7 @@ function setHint(s){if(s!==hint){hint=s;showHint(s)}}
 function registerWork(n){
  broken+=n;
  if(!tried.has(index)){tried.add(index);write('tried',[...tried].join(','))}
+ if(typeof trackPlaySession==='function')trackPlaySession()
 }
 function texel(x,y){
  return (floor(clamp(y,0,S-1)*D)*scene.food.el.width+floor(clamp(x,0,S-1)*D))*4
@@ -6298,6 +6497,7 @@ function interact(p,x,y,now,first){
 function press(id,x,y,pressure=.5){
  if(x<18||x>414||y<18||y>414||fingers.size>=5||fingers.has(id))return;
  let now=Date.now();prime();
+ if(typeof touchHapticPulse==='function')touchHapticPulse(.32);
  if(mode==='lotus'&&isBagged()&&y<68){toggleBag(true);return}
  feedback('press');
  fingers.set(id,{x,y,lx:x,ly:y,startX:x,startY:y,lastX:x,lastY:y,born:now,move:now,next:now+620,drag:0,pressure,depth:.08,open:false,vx:0,vy:0,speedX:0,speedY:0});
@@ -6320,7 +6520,8 @@ function lift(id,cancel=false){
  p.depth=max(.54,p.depth);interact(p,p.x,p.y,now,true);
  indent(p.x,p.y,recipe.radius*1.47,0,0,.65)
  }
- ghosts.push({...p,release:now});feedback('release')
+ ghosts.push({...p,release:now});feedback('release');
+ if(typeof touchHapticPulse==='function')touchHapticPulse(.18)
  }
  fingers.delete(id);lastAction=now;wake()
 }
@@ -6516,6 +6717,11 @@ function update(now,dt){
   if(bHit>2.2)playClinkSafe(now,clamp(bHit*.08,.18,.48))
  }
  ghosts=ghosts.filter(a=>now-a.release<730);shake*=1-f;
+ if(typeof hapticKick!=='undefined'&&hapticKick){
+  let hd=Math.exp(-dt/42);
+  hapticKick.x*=hd;hapticKick.y*=hd;hapticKick.scale*=hd;hapticKick.ring*=hd;
+  if(hapticKick.ring<.002){hapticKick.x=hapticKick.y=hapticKick.scale=hapticKick.ring=0}
+ }
  if(animate||pockets.length)moveFluid(now,dt);
  updateWalls(dt);
  if(animate||pockets.length)rebuild(now)
@@ -6595,6 +6801,7 @@ function rebuild(now){
     }
    }
    let z=depth[k00]*w00+depth[k10]*w10+depth[k01]*w01+depth[k11]*w11;
+   let zMix=z;
    let mixV=mixing[k00]*w00+mixing[k10]*w10+mixing[k01]*w01+mixing[k11]*w11;
    let fm=foam[k00]*w00+foam[k10]*w10+foam[k01]*w01+foam[k11]*w11;
    let gl=gloss[k00]*w00+gloss[k10]*w10+gloss[k01]*w01+gloss[k11]*w11;
@@ -6604,6 +6811,17 @@ function rebuild(now){
    }
    let edgeFlow=clamp((z+fm*min(1,z*3)-.042)*3.75),wet=0,wr=0,wg=0,wb=0,ax=0,ay=0;
    if(edgeFlow>0){
+    let pr=red,pg=green,pb=blue;
+    if(zMix>.005){
+     let invZ=1/max(.001,zMix);
+     let sr=clamp((mixR[k00]*w00+mixR[k10]*w10+mixR[k01]*w01+mixR[k11]*w11)*invZ,0,255);
+     let sg=clamp((mixG[k00]*w00+mixG[k10]*w10+mixG[k01]*w01+mixG[k11]*w11)*invZ,0,255);
+     let sb=clamp((mixB[k00]*w00+mixB[k10]*w10+mixB[k01]*w01+mixB[k11]*w11)*invZ,0,255);
+     if(snow>0){
+      let sw=clamp(zMix/max(.001,z),0,1);
+      pr=sr*sw+red*(1-sw);pg=sg*sw+green*(1-sw);pb=sb*sw+blue*(1-sw)
+     }else{pr=sr;pg=sg;pb=sb}
+    }
     let f=1.36/(.38+z*.3);
     ax=(depth[k00+1]-depth[k00-1])*f+.065*gl;
     ay=(depth[k00+N]-depth[k00-N])*f+.092*gl;
@@ -6620,7 +6838,7 @@ function rebuild(now){
     if(mode==='taro')shine+=.11;
     if(mode==='jelly')shine+=.22+gl*.18;
     shine=clamp(shine);
-    wr=red*val*(1-shine)+255*shine;wg=green*val*(1-shine)+253*shine;wb=blue*val*(1-shine)+242*shine;
+    wr=pr*val*(1-shine)+255*shine;wg=pg*val*(1-shine)+253*shine;wb=pb*val*(1-shine)+242*shine;
     wet=edgeFlow;
     if(edgeFlow>.05&&edgeFlow<.42)light*=1-(edgeFlow-.05)*.22
    }
@@ -6770,8 +6988,9 @@ function drawStuckShards(c){
    c.globalAlpha=1;
    c.drawImage(s.img,ox,oy,s.w,s.h);
    if(s.gooCoat>.08){
+    let sc=(typeof sampleSlimeColor==='function')?sampleSlimeColor(s.x,s.y):fill;
     c.globalAlpha=min(.55,s.gooCoat*.52);
-    oval(c,0,0,s.w*.34,s.h*.28,radial(c,-s.w*.08,-s.h*.08,s.w*.36,'#ffffffd0','rgba('+fill[0]+','+fill[1]+','+fill[2]+',.75)','rgba('+fill[0]+','+fill[1]+','+fill[2]+',0)'))
+    oval(c,0,0,s.w*.34,s.h*.28,radial(c,-s.w*.08,-s.h*.08,s.w*.36,'#ffffffd0','rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+',.75)','rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+',0)'))
    }
   })
  }
@@ -6794,6 +7013,8 @@ function strands(c){
   x=216;y=216;u=a.x-dxBag;v=a.y-dyBag;
   d=hypot(u-x,v-y);if(d<36||d>260||hypot(a.x-a.startX,a.y-a.startY)<26)return
  }else return;
+ let sc=(typeof sampleSlimeColor==='function')?sampleSlimeColor((x+u)*.5,(y+v)*.5):fill;
+ if(drops.length>0||diyState.fillHex||syrup)col='rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+','+(visc===2?.88:.78)+')';
  let viscMul=visc===0?.65:visc===2?1.25:1;
  for(let j=-1;j<=1;j++){
   let y1=y+j*12,v1=v+j*18,w=(syrup?5.5:mode==='taro'?14:mode==='jelly'?12:16)*viscMul*(1-d/340);
@@ -6887,7 +7108,11 @@ function render(c,t,now){
  let saved=seed;seed=18;
  let squeeze=0;for(let p of fingers.values())squeeze+=p.depth;
  for(let p of ghosts){let a=(now-p.release)/340;squeeze+=p.depth*cos(a*8)*Math.exp(-a*4)}
- c.save();c.translate(216+dxBag+shake*sin(now*.19),216+dyBag+shake*cos(now*.14));c.rotate(angle);
+ let kx=(typeof hapticKick!=='undefined'&&level>0)?clamp(hapticKick.x,-2.5,2.5):0;
+ let ky=(typeof hapticKick!=='undefined'&&level>0)?clamp(hapticKick.y,-2.5,2.5):0;
+ let ks=(typeof hapticKick!=='undefined'&&level>0)?(1+hapticKick.scale):1;
+ c.save();c.translate(216+dxBag+kx+shake*sin(now*.19),216+dyBag+ky+shake*cos(now*.14));c.rotate(angle);
+ c.scale(ks,ks);
  if(fingers.size>=2){
  let [a,b]=fingers.values(),x=a.x-b.x,y=a.y-b.y;
  let stretch=clamp((hypot(x,y)-hypot(a.startX-b.startX,a.startY-b.startY))*.0004,-.052,.052),tilt=Math.atan2(y,x);
@@ -6957,6 +7182,12 @@ function render(c,t,now){
  let f=(now-p.release)/350;if(f>1)continue;t.save();t.globalAlpha=clamp(1-f)*.49;
  oval(t,p.x,p.y,12+f*28,12+f*28,null,isDark?'#8ef7ff':'#fff8e6',1.7);t.restore()
  }
+ if(typeof hapticKick!=='undefined'&&level>0&&hapticKick.ring>.05){
+  let e=1-hapticKick.ring;
+  t.save();t.globalAlpha=hapticKick.ring*.46;
+  oval(t,hapticKick.rx,hapticKick.ry,14+e*44,14+e*44,null,isDark?'#7af3f7':'#fff6e2',1.8*hapticKick.ring+.6);
+  t.restore()
+ }
  if(typeof drawShaker==='function')drawShaker(t,now)
 }
 let ticking=false;
@@ -6968,7 +7199,8 @@ function frame(){
  let shardsMoving=stuckShards.some(s=>abs(s.vx)+abs(s.vy)>.05);
  let topActive=typeof hasActiveToppings==='function'&&hasActiveToppings();
  let isDarkFrame=typeof darkItems!=='undefined'&&darkItems.has(index);
- if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||isDarkFrame||marble||shardsMoving||topActive||now<activeUntil||now-lastAction<1420)wake()
+ let kickActive=typeof hapticKick!=='undefined'&&hapticKick.ring>.04;
+ if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||isDarkFrame||marble||shardsMoving||topActive||kickActive||now<activeUntil||now-lastAction<1420)wake()
 }
 
 const info=api.getWindowInfo?api.getWindowInfo():api.getSystemInfoSync(),W=info.windowWidth||info.screenWidth,H=info.windowHeight||info.screenHeight;

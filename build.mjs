@@ -21,7 +21,7 @@ function assemble(names){
   .replace('/* recordings */ {}',()=>JSON.stringify(recordings))
 }
 const shared=['art','diyMedia','food','materials','extraArtLib','catalogExtra1','catalogExtra2','catalogExtra3','liquid','toppings'];
-const web=assemble(['browser',...shared,'samples','feedback','physics','game']);
+const web=assemble(['browser',...shared,'samples','feedback','physics','analytics','game']);
 const html=read('page.html').replace('/* styles */',()=>read('ui.css')).replace('/* game */',()=>"'use strict';\n"+web);
 mkdirSync('GitHub Pages',{recursive:true});
 writeFileSync('index.html',html);
