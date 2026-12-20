@@ -14,6 +14,7 @@
 <symbol id="go" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
 <symbol id="bag" viewBox="0 0 24 24"><path d="M5 7h14l1 13H4L5 7Z"/><path d="M5 10h14M9 7V5.5a3 3 0 0 1 6 0V7"/><path d="m11 4.5 1 1.5 1-1.5" stroke="#b34831"/></symbol>
 <symbol id="dual" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.6"/><circle cx="16" cy="12" r="3.6"/><path d="M4 6 2 8l2 2M20 6l2 2-2 2" stroke-width="1.8"/></symbol>
+<symbol id="shaker" viewBox="0 0 24 24"><path d="M8 9h8l1.2 10.2A1.8 1.8 0 0 1 15.4 21H8.6a1.8 1.8 0 0 1-1.8-1.8L8 9Z"/><path d="M7.5 9a4.5 4.5 0 0 1 9 0"/><circle cx="10.5" cy="15.5" r=".7" fill="currentColor" stroke="none"/><circle cx="13.8" cy="14" r=".7" fill="currentColor" stroke="none"/><circle cx="12.2" cy="17.8" r=".7" fill="currentColor" stroke="none"/></symbol>
 <symbol id="diy" viewBox="0 0 24 24"><path d="M12 3.5C8.5 8.2 6 11.4 6 14.5a6 6 0 0 0 12 0c0-3.1-2.5-6.3-6-11Z"/><circle cx="10.2" cy="15.2" r="1.1" fill="currentColor" stroke="none"/><path d="M14 12.5a2.6 2.6 0 0 1 1 2.4" stroke-width="1.8"/></symbol>
 </svg>
 <main>
@@ -34,9 +35,18 @@
 <div id="hint" aria-live="polite"></div>
 <div id="pulse" hidden><b>震动节奏</b><canvas width="412" height="56" id="beat"></canvas></div>
 </div>
+<div id="toppingBar" hidden aria-label="小料罐选择">
+<div id="toppingChoices" class="top-row" role="group" aria-label="选择小料"></div>
+<div class="top-actions">
+<button id="shakeOnce" type="button">摇一摇撒一勺</button>
+<button id="clearTop" type="button">清空小料</button>
+<button id="finishTop" type="button" class="primary">撒好了·开始捏</button>
+</div>
+</div>
 <div id="tools" role="toolbar" aria-label="捏捏工具">
 <button id="bagBtn" type="button"><svg><use href="#bag"/></svg><span>拆袋</span></button>
 <button id="dualBtn" type="button" aria-pressed="false"><svg><use href="#dual"/></svg><span>双指</span></button>
+<button id="topBtn" type="button" aria-pressed="false"><svg><use href="#shaker"/></svg><span>加小料</span></button>
 <button id="diyBtn" type="button"><svg><use href="#diy"/></svg><span>调馅</span></button>
 </div>
 <footer>
@@ -49,11 +59,37 @@
 <nav></nav><div id="cards"></div>
 </section>
 </main>
-<dialog id="settings">
-<h2>捏捏手感 · 调馅</h2>
+<dialog id="settings" tabindex="-1">
+<h2>手感 · DIY工坊</h2>
+<div class="diy-section">
+<div class="opt-head">外层脆皮 DIY</div>
+<div class="diy-upload-row">
+<button id="shellPick" class="diy-btn" type="button">导入脆皮图片</button>
+<input id="shellFile" type="file" accept="image/*" hidden>
+<img id="shellPrev" class="diy-prev" alt="脆皮预览" hidden>
+<button id="shellReset" class="diy-reset" type="button">恢复原皮</button>
+</div>
+<div class="diy-color-row">
+<div id="shellSwatches" class="swatches" role="group" aria-label="脆皮配色"></div>
+<label class="color-pick"><span>自选</span><input id="shellColor" type="color" value="#e8c59e"></label>
+</div>
+</div>
+<div class="diy-section">
+<div class="opt-head">内部史莱姆 DIY</div>
+<div class="diy-upload-row">
+<button id="innerPick" class="diy-btn" type="button">导入内芯图片</button>
+<input id="innerFile" type="file" accept="image/*" hidden>
+<img id="innerPrev" class="diy-prev" alt="内芯预览" hidden>
+<button id="innerReset" class="diy-reset" type="button">恢复原馅</button>
+</div>
+<div class="diy-color-row">
+<div id="fills" class="swatches" role="group" aria-label="调馅颜色"></div>
+<label class="color-pick"><span>自选</span><input id="innerColor" type="color" value="#f4a21d"></label>
+</div>
+<div class="opt-line compact"><span>史莱姆稠度</span><div id="viscosity" class="seg" role="group" aria-label="史莱姆稠度"></div></div>
+</div>
 <div class="opt-line"><span>震动</span><div id="strengths" class="seg" role="group" aria-label="震动强度"></div></div>
 <div id="sound" class="opt-line" role="group" aria-label="揉捏音效"><span>音效</span><div id="soundBtns" class="seg"></div></div>
-<div class="opt-block"><div class="opt-head">调馅</div><div id="fills" class="swatches" role="group" aria-label="调馅颜色"></div></div>
 <div class="opt-block"><div class="opt-head">换线</div><div id="threads" class="chips" role="group" aria-label="封口线样式"></div></div>
 <div class="opt-block"><div class="opt-head">气泡</div><div id="bubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
 <p id="support"></p>

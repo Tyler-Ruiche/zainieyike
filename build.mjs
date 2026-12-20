@@ -17,7 +17,7 @@ function assemble(names){
  return 'const soundLength='+JSON.stringify(durations)+';\n'+names.map(f=>read(f+'.js')).join('\n')
   .replace('/* recordings */ {}',()=>JSON.stringify(recordings))
 }
-const shared=['art','food','materials','liquid'];
+const shared=['art','diyMedia','food','materials','liquid','toppings'];
 const web=assemble(['browser',...shared,'samples','feedback','physics','game']);
 const html=read('page.html').replace('/* styles */',()=>read('ui.css')).replace('/* game */',()=>"'use strict';\n"+web);
 mkdirSync('GitHub Pages',{recursive:true});

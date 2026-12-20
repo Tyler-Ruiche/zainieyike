@@ -128,6 +128,106 @@ function synthClink(){
   pushBeat(.62)
  }catch(_){}
 }
+function synthShake(kind){
+ if(mini||!soundOn)return;
+ try{
+  if(!context)prime();
+  if(!context)return;
+  if(context.state==='suspended')context.resume();
+  const t=context.currentTime,vol=synthGain(.52),det=.93+Math.random()*.16;
+  if(kind==='popboba'||kind==='tapioca'){
+   const f0=(kind==='tapioca'?330:560)*det,ns=synthNoise(.042);
+   for(let [off,amp,m] of [[0,.78,1],[.036,.46,1.12]]){
+    let osc=context.createOscillator(),og=context.createGain();
+    osc.type='triangle';osc.frequency.setValueAtTime(f0*m,t+off);osc.frequency.exponentialRampToValueAtTime(f0*m*.46,t+off+.032);
+    og.gain.setValueAtTime(.001,t+off);og.gain.linearRampToValueAtTime(vol*amp*.62,t+off+.003);og.gain.exponentialRampToValueAtTime(.001,t+off+.038);
+    osc.connect(og);og.connect(context.destination);osc.start(t+off);osc.stop(t+off+.042);
+    let n=context.createBufferSource(),bp=context.createBiquadFilter(),ng=context.createGain();
+    n.buffer=ns;bp.type='bandpass';bp.frequency.value=(kind==='tapioca'?980:1650)*det;bp.Q.value=1.9;
+    ng.gain.setValueAtTime(vol*amp*.28,t+off);ng.gain.exponentialRampToValueAtTime(.001,t+off+.03);
+    n.connect(bp);bp.connect(ng);ng.connect(context.destination);n.start(t+off);n.stop(t+off+.034)
+   }
+  }else if(kind==='crumble'){
+   const ns=synthNoise(.055);
+   for(let [off,freq,amp] of [[0,1180,.85],[.028,1760,.68],[.054,960,.45]]){
+    let n=context.createBufferSource(),bp=context.createBiquadFilter(),ng=context.createGain();
+    n.buffer=ns;bp.type='bandpass';bp.frequency.value=freq*det;bp.Q.value=1.6;
+    ng.gain.setValueAtTime(vol*amp*.78,t+off);ng.gain.exponentialRampToValueAtTime(.001,t+off+.038);
+    n.connect(bp);bp.connect(ng);ng.connect(context.destination);n.start(t+off);n.stop(t+off+.042)
+   }
+   let osc=context.createOscillator(),og=context.createGain();
+   osc.type='triangle';osc.frequency.setValueAtTime(290*det,t);osc.frequency.exponentialRampToValueAtTime(125,t+.032);
+   og.gain.setValueAtTime(vol*.36,t);og.gain.exponentialRampToValueAtTime(.001,t+.036);
+   osc.connect(og);og.connect(context.destination);osc.start(t);osc.stop(t+.04)
+  }else if(kind==='glitter'){
+   const ns=synthNoise(.09);
+   let n=context.createBufferSource(),hp=context.createBiquadFilter(),ng=context.createGain();
+   n.buffer=ns;hp.type='highpass';hp.frequency.value=5600;
+   ng.gain.setValueAtTime(.001,t);ng.gain.linearRampToValueAtTime(vol*.34,t+.012);ng.gain.exponentialRampToValueAtTime(.001,t+.082);
+   n.connect(hp);hp.connect(ng);ng.connect(context.destination);n.start(t);n.stop(t+.088);
+   for(let [off,freq,amp] of [[0,3180*det,.22],[.026,4780*det,.16]]){
+    let osc=context.createOscillator(),og=context.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(freq,t+off);
+    og.gain.setValueAtTime(.001,t+off);og.gain.linearRampToValueAtTime(vol*amp,t+off+.004);og.gain.exponentialRampToValueAtTime(.001,t+off+.09);
+    osc.connect(og);og.connect(context.destination);osc.start(t+off);osc.stop(t+off+.096)
+   }
+  }else{
+   // Grainy highpass rattle for sesame & seasalt (with tiny crystal glint for seasalt).
+   const ns=synthNoise(.042),hpF=kind==='seasalt'?4600:3400;
+   for(let [off,amp,m] of [[0,.72,1],[.024,.58,1.15],[.052,.44,.94]]){
+    let n=context.createBufferSource(),hp=context.createBiquadFilter(),bp=context.createBiquadFilter(),ng=context.createGain();
+    n.buffer=ns;hp.type='highpass';hp.frequency.value=hpF;bp.type='bandpass';bp.frequency.value=(hpF+1400)*m*det;bp.Q.value=1.5;
+    ng.gain.setValueAtTime(vol*amp*.56,t+off);ng.gain.exponentialRampToValueAtTime(.001,t+off+.028);
+    n.connect(hp);hp.connect(bp);bp.connect(ng);ng.connect(context.destination);n.start(t+off);n.stop(t+off+.032)
+   }
+   if(kind==='seasalt'){
+    let osc=context.createOscillator(),og=context.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(4260*det,t+.012);
+    og.gain.setValueAtTime(.001,t+.012);og.gain.linearRampToValueAtTime(vol*.16,t+.015);og.gain.exponentialRampToValueAtTime(.001,t+.068);
+    osc.connect(og);og.connect(context.destination);osc.start(t+.012);osc.stop(t+.074)
+   }
+  }
+  pushBeat(kind==='crumble'?.48:.34)
+ }catch(_){}
+}
+function synthPopTone(pitch=1){
+ if(mini||!soundOn)return;
+ try{
+  if(!context)prime();
+  if(!context)return;
+  if(context.state==='suspended')context.resume();
+  const t=context.currentTime,vol=synthGain(.76),base=clamp(pitch,.6,1.8)*(405+Math.random()*90);
+  let osc=context.createOscillator(),og=context.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(base*2.15,t);osc.frequency.exponentialRampToValueAtTime(base*.42,t+.074);
+  og.gain.setValueAtTime(.001,t);og.gain.linearRampToValueAtTime(vol*.82,t+.004);og.gain.exponentialRampToValueAtTime(.001,t+.082);
+  osc.connect(og);og.connect(context.destination);osc.start(t);osc.stop(t+.088);
+  let n=context.createBufferSource(),bp=context.createBiquadFilter(),ng=context.createGain();
+  n.buffer=synthNoise(.032);bp.type='bandpass';bp.frequency.value=2600+Math.random()*900;bp.Q.value=2.1;
+  ng.gain.setValueAtTime(vol*.38,t);ng.gain.exponentialRampToValueAtTime(.001,t+.028);
+  n.connect(bp);bp.connect(ng);ng.connect(context.destination);n.start(t);n.stop(t+.032);
+  pushBeat(.58)
+ }catch(_){}
+}
+function synthCrumbleChunk(){
+ if(mini||!soundOn)return;
+ try{
+  if(!context)prime();
+  if(!context)return;
+  if(context.state==='suspended')context.resume();
+  const t=context.currentTime,vol=synthGain(.68),det=.92+Math.random()*.18,ns=synthNoise(.046);
+  for(let [off,freq,dur,amp] of [[0,2450,.032,.88],[.011,3420,.028,.64],[.026,1760,.042,.52]]){
+   let n=context.createBufferSource(),bp=context.createBiquadFilter(),ng=context.createGain();
+   n.buffer=ns;bp.type='bandpass';bp.frequency.value=freq*det;bp.Q.value=2.1;
+   ng.gain.setValueAtTime(vol*amp*.74,t+off);ng.gain.exponentialRampToValueAtTime(.001,t+off+dur);
+   n.connect(bp);bp.connect(ng);ng.connect(context.destination);n.start(t+off);n.stop(t+off+dur+.005)
+  }
+  let osc=context.createOscillator(),og=context.createGain();
+  osc.type='triangle';osc.frequency.setValueAtTime(780*det,t);osc.frequency.exponentialRampToValueAtTime(280,t+.018);
+  og.gain.setValueAtTime(vol*.32,t);og.gain.exponentialRampToValueAtTime(.001,t+.021);
+  osc.connect(og);og.connect(context.destination);osc.start(t);osc.stop(t+.025);
+  pushBeat(.52)
+ }catch(_){}
+}
 function stopFeedback(){
  pending=[];beatLog=[];activeClips=[];nextRub=-1e5;lastCrack=lastNoise=lastPress=lastMotion=-1e5;
  if(mini){

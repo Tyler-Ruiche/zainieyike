@@ -82,15 +82,17 @@ function parcel(x,y,r,dir,speed){
 }
 function drawSurface(step){
  depth.fill(0);mixing.fill(0);
+ let visc=(typeof diyState!=='undefined'&&diyState.viscosity!==undefined)?diyState.viscosity:1;
+ let dome=visc===0?.93:visc===2?1.12:1.04;
  for(let p of drops){
- let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68;
+ let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68*dome;
  let ry=rx*(index===0?.79:(mode==='chicken'||mode==='tanghulu'||mode==='melon'||mode==='ramune'||mode==='cornrib'||mode==='taro'||mode==='jelly')?.95:.91);
  let cx=p.x*.5,cy=p.y*.5,fromX=max(1,floor(cx-rx)),toX=min(N-2,Math.ceil(cx+rx)),fromY=max(1,floor(cy-ry)),toY=min(N-2,Math.ceil(cy+ry));
  for(let j=fromY;j<=toY;j++){
  let w=1-((j-cy)/ry)**2;
  for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
  let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.082;if(v<=0)continue;
- let h=v*v*.8;depth[k]+=h;mixing[k]+=h*p.m
+ let h=v*v*.82;depth[k]+=h;mixing[k]+=h*p.m
  }}
  }
 }
@@ -114,15 +116,21 @@ function moveFluid(now,ms){
  if(!drops.length)return;
  let flow=recipe.flow;
  let unbagged=typeof isBagged==='function'&&!isBagged();
+ let visc=(typeof diyState!=='undefined'&&diyState.viscosity!==undefined)?diyState.viscosity:1;
+ let frBase=visc===0?(unbagged?.72:.765):visc===2?(unbagged?.55:.62):(unbagged?.62:.69);
+ let gravMul=visc===0?1.25:visc===2?.52:.88;
+ let coh=visc===0?.075:visc===2?.34:.23;
+ let memMul=visc===0?.82:visc===2?1.36:1.18;
+ let rangeSqMul=visc===0?4.6:visc===2?6.4:5.5;
  for(let a of drops){
  a.age+=ms;
- let friction=Math.pow((unbagged?.64:.706)+.094*flow,step);
+ let friction=Math.pow(frBase+.09*flow,step);
  a.vx*=friction;a.vy*=friction;
- a.vy+=(unbagged?.07:.137)*flow*step*clamp(1-a.age/1060);
+ a.vy+=(unbagged?.075:.137)*flow*gravMul*step*clamp(1-a.age/1150);
  for(let p of fingers.values()){
  let x=a.x-p.x,y=a.y-p.y,d=sqrt(x*x+y*y)+.04,q=clamp(1-d/93);
  let eff=q*q*(.35+flow*.58)/step;
- a.vx+=p.speedX*eff*.51;a.vy+=p.speedY*eff*.51;
+ a.vx+=p.speedX*eff*(visc===2?.62:.54);a.vy+=p.speedY*eff*(visc===2?.62:.54);
  let press=clamp(1-d/41)*.38*p.depth*step*clamp(1-(now-(p.opened||p.born))/480);
  a.vx+=press*x/d;a.vy+=press*y/d
  }
@@ -131,9 +139,9 @@ function moveFluid(now,ms){
  let a=drops[i];
  for(let j=i+1;j<drops.length;j++){
  let b=drops[j],x=a.x-b.x,y=a.y-b.y,r=(a.r+b.r)*.491;
- let sq=x*x+y*y;if(sq>r*r*4.85)continue;
- let d=sqrt(sq)+.05,q=clamp((r-d)/r,-.19,.89);
- let f=q*(q>0?.46:.129)*step/d,dx=x*f,dy=y*f;
+ let sq=x*x+y*y;if(sq>r*r*rangeSqMul)continue;
+ let d=sqrt(sq)+.05,q=clamp((r-d)/r,-.28,.89);
+ let f=q*(q>0?.48:coh)*step/d,dx=x*f,dy=y*f;
  a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
  }}
  for(let a of drops){
@@ -143,11 +151,11 @@ function moveFluid(now,ms){
  }
  drawSurface(step);
  // A thin coating sticks to the food, bridging separated streams.
- let memory=({egg:.38,peach:.41,berries:.39,potato:.3,chicken:.42,tanghulu:.36,melon:.38,ikura:.34,cornrib:.35,taro:.44,ramune:.28,jelly:.32})[mode]||.17;
+ let memory=(({egg:.38,peach:.41,berries:.39,potato:.3,chicken:.42,tanghulu:.36,melon:.38,ikura:.34,cornrib:.35,taro:.44,ramune:.28,jelly:.32})[mode]||.17)*memMul;
  for(let j=20;j<N-18;j++)for(let k=j*N+16;k<(j+1)*N-16;k++){
  let prev=stain[k],z=depth[k];
  if(z===0&&prev===0)continue;
- let keep=max(prev*(1-.0005*step),min(memory,z*.39));
+ let keep=max(prev*(1-.00045*step),min(memory,z*.42));
  stain[k]=keep;depth[k]=z+keep;mixing[k]+=.35*keep
  }
 }

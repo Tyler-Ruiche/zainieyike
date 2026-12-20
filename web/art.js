@@ -141,7 +141,12 @@ function pouch(back,front){
   x+=(216-x)*h;y+=(216-y)*h;
   oval(c,x,y,top?.94:.64,.63,'#796e6485')
  }}
- c.restore();trace(c);paint(c,null,'#fffefaec',2.5);
+ // Soft studio specular gloss ribbons & delicate inner Fresnel rim highlights.
+ local(c,128,118,-.62,()=>{shape(c,[-150,-28,'Q',0,-18,155,-26,155,-4,'Q',0,10,-150,-6,'Z'],lin(c,0,-28,0,6,'#ffffff00','#ffffff2a','#ffffff0c','#ffffff00'))});
+ local(c,308,292,-.58,()=>{shape(c,[-135,-16,'Q',0,-8,140,-18,140,8,'Q',0,16,-135,4,'Z'],lin(c,0,-18,0,12,'#ffffff00','#e8f7ff1e','#ffffff08','#ffffff00'))});
+ trace(c,16);paint(c,null,'#ddf2ff28',9);
+ trace(c,11);paint(c,null,'#ffffff52',4.2);
+ c.restore();trace(c);paint(c,null,'#fffefaec',2.5);trace(c,3);paint(c,null,'#ffffff8c',1.1);
  for(let k=0;k<4;k++){
  for(let i=0;i<29;i++){
  let [x,y]=edge(k,rand()),q=range(.02,.17);
