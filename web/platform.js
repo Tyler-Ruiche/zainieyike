@@ -10,10 +10,25 @@ let screenMode='play',hidden=false,tab=0,scroll=0,controls=new Map(),pressed='',
 D=1.5;
 ui.scale(ratio*U,ratio*U);ui.translate(origin/U,0);ui.lineJoin='round';ui.lineCap='round';
 function isDark(){return typeof darkItems!=='undefined'&&darkItems.has(index)}
-function getW2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:items.length-24},(_,i)=>24+i)}
+function getW2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:min(18,max(0,items.length-24))},(_,i)=>24+i)}
+function getTabList(){
+ const base=[
+  {label:'脆皮',ids:()=>[0,1,2,3,4,5]},
+  {label:'奶糯',ids:()=>[6,7,8,9,10,11]},
+  {label:'果香',ids:()=>[12,13,14,15,16,17]},
+  {label:'混搭',ids:()=>[18,19,20,21,22,23]},
+  {label:'第二弹',ids:()=>getW2Order()}
+ ];
+ if(items.length>42)base.push({label:'新品',ids:()=>Array.from({length:items.length-42},(_,i)=>42+i)});
+ return base
+}
 function getTabIds(t){
- if(t===4)return getW2Order();
- let ids=[];for(let i=t*6;i<t*6+6&&i<24;i++)ids.push(i);return ids
+ const list=getTabList(),entry=list[clamp(t,0,list.length-1)];
+ return entry?entry.ids():[]
+}
+function getBadgeLabel(id){
+ if(id>=42&&typeof getSeriesForItem==='function'){const s=getSeriesForItem(id);if(s)return s.label}
+ return id>=24?'第二弹':''
 }
 function textAt(s,x,y,size,col=ink,song=false){
  ui.textAlign='center';ui.textBaseline='middle';ui.fillStyle=col;
@@ -60,12 +75,14 @@ function redraw(now){
  textAt(('0'+(index+1)).slice(-2)+'  /  24',216,hy-18,15,dark?'#b8dce8':'#735038');
  shape(ui,[161,hy-18,184,hy-18,'M',248,hy-18,271,hy-18],null,dark?'#6be8f266':'#866649',1)
  }else{
- textAt('再捏一颗',171,hy-19,15,dark?'#d6f6fc':green,true);
- local(ui,233,hy-20,-.069,()=>{rect(ui,-22,-9,44,18,3,'#a33d27','#ffcf9b');textAt('第二弹',0,0,11.5,'#fffae0',true)});
- let pos=w2.indexOf(index);
- textAt(String(pos>=0?pos+1:index-23).padStart(2,'0')+' / '+w2.length,288,hy-19,13,dark?'#9adce8':'#735038',true)
+ let badge=getBadgeLabel(index);
+ let sids=index>=42&&typeof getSeriesForItem==='function'&&getSeriesForItem(index)?getSeriesForItem(index).ids():w2;
+ let pos=sids.indexOf(index);
+ textAt('再捏一颗',165,hy-19,14.5,dark?'#d6f6fc':green,true);
+ local(ui,229,hy-20,-.069,()=>{rect(ui,-26,-9,52,18,3,'#a33d27','#ffcf9b');textAt(badge,0,0,10.5,'#fffae0',true)});
+ textAt(String(pos>=0?pos+1:1).padStart(2,'0')+' / '+sids.length,288,hy-19,12.5,dark?'#9adce8':'#735038',true)
  }
- let title=items[index][0],tsize=title.length>=6?26:index<24?29:31;
+ let title=items[index][0],tsize=title.length>=7?23:title.length>=6?26:index<24?29:31;
  textAt(title,216,hy+13,tsize,dark?'#e9fbff':ink,true);
  if(index>=24&&typeof wave2Tags!=='undefined'&&wave2Tags[index]){
   let tx=216+min(108,title.length*tsize*.52+24);
@@ -104,19 +121,20 @@ function panel(){
  });
  button(216,cy+94,260,48,true);textAt('完成',216,cy+94,19,paperColor)
 }
-const tabs=['脆皮','奶糯','果香','混搭','第二弹'],gridTop=top+143;
+const gridTop=top+143;
 function albumPage(){
- let dark=isDark(),w2=getW2Order(),ids=getTabIds(tab);
+ let dark=isDark(),tabList=getTabList(),ids=getTabIds(tab);
  base();button(61,top+41,50,50);
  shape(ui,[65,top+32,56,top+41,65,top+50],null,dark?'#6be8f2':green,2.4);
  textAt('捏捏图鉴',216,top+41,28,dark?'#e9fbff':ink,true);
- let done=tab===4?[...tried].filter(i=>i>=24&&i<items.length).length:[...tried].filter(i=>i<24).length;
- let den=tab===4?w2.length:24;
- textAt(done+' / '+den,365,top+41,15,dark?'#8beaf5':'#a33e26');
- for(let i=0;i<5;i++){
- let x=63+i*76;
- if(i===tab)rect(ui,x-36,top+86,72,43,22,dark?'#1f7784':green);
- textAt(tabs[i],x,top+107,17,tab===i?'white':(dark?'#bcdde6':ink))
+ let done=ids.filter(i=>tried.has(i)).length;
+ let totalDone=[...tried].filter(i=>i>=0&&i<items.length).length;
+ textAt((tab===4?done+' / '+ids.length:totalDone+' / '+items.length),360,top+41,14,dark?'#8beaf5':'#a33e26');
+ let count=tabList.length,step=count>5?64:76,x0=216-(count-1)*step*.5;
+ for(let i=0;i<count;i++){
+ let x=x0+i*step;
+ if(i===tab)rect(ui,x-step*.46,top+86,step*.92,43,22,dark?'#1f7784':green);
+ textAt(tabList[i].label,x,top+107,count>5?14.5:17,tab===i?'white':(dark?'#bcdde6':ink))
  }
  ui.save();ui.beginPath();ui.rect(0,gridTop,S,H/U-gridTop);ui.clip();
  for(let j=0;j<ids.length;j++){
@@ -135,7 +153,7 @@ function albumPage(){
    textAt(wave2Tags[id],0,0,10.5,dark?'#ff9ab2':'#ac3820',true)
   })
  }
- textAt(items[id][0],x+88,y+206,15.5,id===index?(dark?'#6be8f2':green):(dark?'#e9fbff':ink),true);
+ textAt(items[id][0],x+88,y+206,15,id===index?(dark?'#6be8f2':green):(dark?'#e9fbff':ink),true);
  if(tried.has(id)){
  oval(ui,x+160,y+206,9,9,'#a93822');
  shape(ui,[x+155,y+206,x+159,y+210,x+165,y+202],null,'white',1.7)
@@ -145,7 +163,7 @@ function albumPage(){
 }
 function selectTab(t){
  if(t!==tab)for(let [id,el] of thumbs){if(el.dispose)el.dispose();thumbs.delete(id)}
- tab=t;scroll=0;albumPage()
+ tab=clamp(t,0,getTabList().length-1);scroll=0;albumPage()
 }
 function setLevel(i){
  level=i;write('level',i);failed=false;stopFeedback();buzz(.68);
@@ -164,10 +182,13 @@ function command(x,y){
  return ''
 }
 function action(name,x,y){
- if(name==='图鉴'){cancelAll();screenMode='album';selectTab(index>=24?4:floor(index/6))}
+ if(name==='图鉴'){cancelAll();screenMode='album';selectTab(index>=42?5:index>=24?4:floor(index/6))}
  else if(name==='图鉴页'){
  if(y<top+78&&x<104){screenMode='play';refresh()}
- else if(y>=top+80&&y<gridTop)selectTab(clamp(Math.round((x-63)/76),0,4));
+ else if(y>=top+80&&y<gridTop){
+  let count=getTabList().length,step=count>5?64:76,x0=216-(count-1)*step*.5;
+  selectTab(clamp(Math.round((x-x0)/step),0,count-1))
+ }
  else if(y>=gridTop&&x>31&&x<398){
  let ids=getTabIds(tab);
  let j=floor((y-gridTop+scroll)/239)*2+(x>216?1:0);
@@ -179,7 +200,7 @@ function action(name,x,y){
  else if(abs(y-cy-20)<26&&x>=140&&x<368)setSound(Math.round((x-178)/76))
  }else if(name==='震动'){setLevel(level?0:2);notify(level?'震动已开启 · 长按调整手感':'震动已关闭 · 长按调整手感')}
  else if(name==='重捏'||name==='下一个'){
- let w2=getW2Order(),order=[...w2,...Array.from({length:24},(_,i)=>i)],pos=order.indexOf(index);
+ let w2=getW2Order(),extra=Array.from({length:max(0,items.length-42)},(_,i)=>42+i),order=[...w2,...extra,...Array.from({length:24},(_,i)=>i)],pos=order.indexOf(index);
  startGame(name==='重捏'?index:order[(pos+1)%order.length]);prime();sfx('down',.48);buzz(.34)
  }
  redraw(Date.now())

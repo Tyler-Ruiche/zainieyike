@@ -49,6 +49,7 @@ function zone(x,y,r,rY=r){
  if(zones)zones.push({x,y,r,rY,burst:false})
 }
 function locateRegions(id){
+ if(id>=42&&typeof locateExtraRegions==='function'){locateExtraRegions(id);return}
  if(id===3)zone(213,211,66,55);
  if(id===17)for(let p of [[216,141],[144,280],[288,280]])zone(p[0],p[1],61,63);
  if(id===16)for(let x of [140,292])zone(x,217,79,113);
@@ -80,6 +81,7 @@ function snowflake(c){
 }
 // Fixed cross sections are exposed by wear. The moving filling is a separate layer.
 function interior(id){
+ if(id>=42&&typeof drawExtraInterior==='function')return drawExtraInterior(id);
  let a=layer(1),c=a.c;
  let palettes={
  3:['#fff4d5','#ffe6ad','#d9902c'],16:['#ffc849','#ffaf37','#c3750f'],

@@ -2,10 +2,39 @@ const paper=$('wood'),board=$('surface'),ctx=board.getContext('2d'),overlay=$('t
 ctx.scale(2,2);overlay.scale(2,2);meter.scale(2,2);
 let lastDark=null;
 function isDarkItem(n){return typeof darkItems!=='undefined'&&darkItems.has(n)}
-function getWave2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:items.length-24},(_,i)=>24+i)}
+function getWave2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:Math.min(18,Math.max(0,items.length-24))},(_,i)=>24+i)}
 function getFullOrder(){
  const w2=getWave2Order();
- return [...w2,...Array.from({length:24},(_,i)=>i)]
+ const extra=Array.from({length:Math.max(0,items.length-42)},(_,i)=>42+i);
+ return [...w2,...extra,...Array.from({length:24},(_,i)=>i)]
+}
+function seriesList(){
+ if(typeof CATALOG_SERIES!=='undefined'&&Array.isArray(CATALOG_SERIES))return CATALOG_SERIES;
+ return [
+  {key:'all',label:'全部',ids:()=>Array.from({length:items.length},(_,i)=>i)},
+  {key:'second',label:'第二弹',ids:()=>getWave2Order()},
+  {key:'crispy',label:'脆皮',ids:()=>[0,1,2,3,4,5]},
+  {key:'creamy',label:'奶糯',ids:()=>[6,7,8,9,10,11]},
+  {key:'fruity',label:'果香',ids:()=>[12,13,14,15,16,17]},
+  {key:'mix',label:'混搭',ids:()=>[18,19,20,21,22,23]}
+ ]
+}
+function resolveIds(entry){return entry?(typeof entry.ids==='function'?entry.ids():entry.ids)||[]:[]}
+function getItemSeries(id){
+ if(typeof getSeriesForItem==='function'){const s=getSeriesForItem(id);if(s)return s}
+ const list=seriesList();
+ if(id>=24&&id<42)return list.find(s=>s.key==='second')||list[0];
+ if(id<24){const k=['crispy','creamy','fruity','mix'][floor(id/6)];return list.find(s=>s.key===k)||list[0]}
+ return list[0]
+}
+function getSeriesStarters(){
+ const starters=[];
+ for(let s of seriesList()){
+  if(s.key==='all')continue;
+  const ids=resolveIds(s);
+  if(ids.length)starters.push(ids[0])
+ }
+ return starters.length?starters:[32,0]
 }
 function background(force=false){
  let dark=isDarkItem(index);
@@ -44,11 +73,15 @@ function refresh(){
  background();
  const title=items[index][0],h1=$('title');
  h1.textContent=title;
- h1.classList.toggle('long',title.length>=6);
+ h1.classList.toggle('long',title.length===6);
+ h1.classList.toggle('xlong',title.length>=7);
  const tagText=extra&&typeof wave2Tags!=='undefined'?wave2Tags[index]:'';
  $('tag').textContent=tagText||'';
  $('tag').hidden=!tagText;
- if(extra){
+ if(index>=42){
+  const s=getItemSeries(index),sids=resolveIds(s),pos=sids.indexOf(index)+1;
+  $('count').innerHTML='再捏一颗 <i>'+s.label+'</i> <small>'+String(pos||1).padStart(2,'0')+' / '+(sids.length||1)+'</small>'
+ }else if(extra){
   const pos=w2.indexOf(index);
   const num=pos>=0?pos+1:index-23;
   $('count').innerHTML='再捏一颗 <i>第二弹</i> <small>'+String(num).padStart(2,'0')+' / '+w2.length+'</small>'
@@ -196,7 +229,13 @@ function prevItem(){
 }
 $('next').onclick=nextItem;
 $('reset').onclick=()=>choose(index);
-$('count').onclick=()=>choose(index>=24?0:32);
+$('count').onclick=()=>{
+ const curSeries=getItemSeries(index),list=seriesList().filter(s=>s.key!=='all'&&resolveIds(s).length);
+ if(!list.length){choose(index>=24?0:32);return}
+ const p=list.findIndex(s=>s.key===curSeries.key);
+ const nextS=list[(p+1)%list.length];
+ choose(resolveIds(nextS)[0])
+};
 $('bagBtn').onclick=()=>{
  if(typeof toggleBag==='function'){
   const wasBagged=isBagged();
@@ -373,67 +412,182 @@ $('done').onclick=()=>$('settings').close();
 for(let [i,name] of ['关','轻柔','标准','强烈'].entries()){
  let b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>setLevel(i);$('strengths').append(b)
 }
-const thumbs=new Map();
-let shelfToken=0,thumbTimer=0;
-function stopThumbBatch(){shelfToken++;if(thumbTimer){cancelAnimationFrame(thumbTimer);thumbTimer=0}}
-function tabIds(tab){
- if(tab===4)return getWave2Order();
- let ids=[];for(let i=tab*6;i<tab*6+6&&i<24;i++)ids.push(i);return ids
+
+/* Scalable 126-item Catalog with Search, Random Picker, and Lazy WebP Thumbnails */
+const thumbUrls=new Map();
+let activeSeriesKey='all',shelfToken=0,thumbTimer=0,thumbObs=null,thumbQueue=[],navBtns=[];
+function getThumbUrl(id){
+ if(thumbUrls.has(id))return thumbUrls.get(id);
+ const cv=thumbnail(id);
+ let url='';
+ try{
+  url=cv.toDataURL('image/webp',.82);
+  if(!url||!url.startsWith('data:image/webp'))url=cv.toDataURL('image/png')
+ }catch(_){
+  try{url=cv.toDataURL('image/png')}catch(_2){url=''}
+ }
+ if(cv.width)cv.width=cv.height=0;
+ if(url)thumbUrls.set(id,url);
+ return url
 }
-function shelf(tab){
+function stopThumbBatch(){
+ shelfToken++;
+ thumbQueue=[];
+ if(thumbTimer){cancelAnimationFrame(thumbTimer);thumbTimer=0}
+ if(thumbObs){thumbObs.disconnect();thumbObs=null}
+}
+function queueThumb(id,slot,token){
+ if(token!==shelfToken)return;
+ thumbQueue.push([id,slot]);
+ if(!thumbTimer)thumbTimer=requestAnimationFrame(()=>pumpThumbs(token))
+}
+function pumpThumbs(token){
+ thumbTimer=0;
+ if(token!==shelfToken)return;
+ let batch=thumbQueue.splice(0,2);
+ for(let [id,slot] of batch){
+  if(slot.dataset.loaded)continue;
+  slot.dataset.loaded='1';
+  const url=getThumbUrl(id);
+  if(url){
+   let img=document.createElement('img');
+   img.className='thumb-img';img.alt='';img.decoding='async';img.src=url;
+   slot.replaceChildren(img)
+  }
+ }
+ if(thumbQueue.length)thumbTimer=requestAnimationFrame(()=>pumpThumbs(token))
+}
+function buildNav(){
+ const nav=$('seriesNav');nav.replaceChildren();
+ navBtns=seriesList().map(entry=>{
+  let b=document.createElement('button');b.type='button';
+  let cnt=document.createElement('span');cnt.className='nav-cnt';cnt.textContent=resolveIds(entry).length;
+  b.append(entry.label,cnt);
+  b.onclick=()=>{
+   activeSeriesKey=entry.key;
+   if($('shelfSearch').value)$('shelfSearch').value='';
+   renderShelf(true)
+  };
+  nav.append(b);return [entry.key,b]
+ })
+}
+function matchItem(id,q){
+ const it=items[id];if(!it)return false;
+ const tag=(typeof wave2Tags!=='undefined'&&wave2Tags[id])||'';
+ const s=getItemSeries(id);
+ const hay=(it[0]+' '+it[1]+' '+it[2]+' '+it[3]+' '+tag+' '+(s?s.label:'')).toLowerCase();
+ return hay.includes(q)
+}
+function shelf(keyOrIndex){
+ if(typeof keyOrIndex==='string')activeSeriesKey=keyOrIndex;
+ else if(typeof keyOrIndex==='number'){
+  const list=seriesList();
+  activeSeriesKey=list[keyOrIndex]?list[keyOrIndex].key:'all'
+ }
+ renderShelf(true)
+}
+function renderShelf(scrollNav=false){
  stopThumbBatch();
  const token=shelfToken;
- const w2=getWave2Order();
+ const list=$('cards'),q=$('shelfSearch').value.trim().toLowerCase();
  const totalTried=[...tried].filter(i=>i>=0&&i<items.length).length;
- if(tab===4){
-  const done=[...tried].filter(i=>i>=24&&i<items.length).length;
-  $('score').textContent=done+' / '+w2.length+' · 总 '+totalTried+' / '+items.length
+ const allSeries=seriesList();
+ let ids,activeBtn=null;
+ if(q){
+  ids=[];
+  for(let i=0;i<items.length;i++)if(matchItem(i,q))ids.push(i);
+  $('score').textContent='命中 '+ids.length+' · '+totalTried+' / '+items.length
  }else{
-  const done=[...tried].filter(i=>i>=0&&i<24).length;
-  $('score').textContent=done+' / 24 · 总 '+totalTried+' / '+items.length
+  const entry=allSeries.find(s=>s.key===activeSeriesKey)||allSeries[0];
+  activeSeriesKey=entry.key;
+  ids=resolveIds(entry);
+  if(entry.key==='all')$('score').textContent=totalTried+' / '+items.length;
+  else{
+   const done=ids.filter(i=>tried.has(i)).length;
+   $('score').textContent=done+' / '+ids.length+' · 总 '+totalTried+' / '+items.length
+  }
  }
- let list=$('cards');list.replaceChildren();list.scrollTop=0;
- [...document.querySelectorAll('nav button')].forEach((b,i)=>b.classList.toggle('active',tab===i));
- const queue=[];
- for(let i of tabIds(tab)){
+ for(let [key,b] of navBtns){
+  const on=!q&&key===activeSeriesKey;
+  b.classList.toggle('active',on);
+  b.setAttribute('aria-pressed',String(on));
+  if(on)activeBtn=b
+ }
+ if(scrollNav&&activeBtn&&activeBtn.scrollIntoView){
+  try{activeBtn.scrollIntoView({inline:'center',block:'nearest'})}catch(_){}
+ }
+ list.replaceChildren();list.scrollTop=0;
+ if(!ids.length){
+  let msg=document.createElement('div');msg.className='empty-msg';
+  msg.textContent='没有找到「'+q+'」相关的捏捏，换个词试试';
+  list.append(msg);return
+ }
+ const useObs=typeof IntersectionObserver!=='undefined';
+ if(useObs){
+  thumbObs=new IntersectionObserver(entries=>{
+   if(token!==shelfToken)return;
+   for(let en of entries){
+    if(en.isIntersecting){
+     const slot=en.target;
+     thumbObs.unobserve(slot);
+     queueThumb(Number(slot.dataset.id),slot,token)
+    }
+   }
+  },{root:list,rootMargin:'220px'})
+ }
+ const frag=document.createDocumentFragment();
+ for(let i of ids){
   let b=document.createElement('button');
   b.type='button';
   b.className='tile'+(tried.has(i)?' tried':'')+(i===index?' selected':'')+(isDarkItem(i)?' dark-tile':'');
   if(i>=24&&typeof wave2Tags!=='undefined'&&wave2Tags[i]){
    let badge=document.createElement('span');badge.className='badge';badge.textContent=wave2Tags[i];b.append(badge)
   }
-  let slot=document.createElement('div');slot.className='thumb-slot';
-  if(thumbs.has(i))slot.append(thumbs.get(i));
-  else queue.push([i,slot]);
+  let slot=document.createElement('div');slot.className='thumb-slot';slot.dataset.id=String(i);
+  if(thumbUrls.has(i)){
+   slot.dataset.loaded='1';
+   let img=document.createElement('img');
+   img.className='thumb-img';img.alt='';img.decoding='async';img.src=thumbUrls.get(i);
+   slot.append(img)
+  }else if(useObs){
+   thumbObs.observe(slot)
+  }else{
+   queueThumb(i,slot,token)
+  }
   let label=document.createElement('span');label.className='tile-name';label.textContent=items[i][0];
   b.append(slot,label);
   b.onclick=()=>{closeShelf();choose(i)};
-  list.append(b)
+  frag.append(b)
  }
- function pump(){
-  if(token!==shelfToken)return;
-  let batch=queue.splice(0,3);
-  for(let [id,slot] of batch){
-   let img=thumbs.get(id);
-   if(!img){img=thumbnail(id);thumbs.set(id,img)}
-   slot.replaceChildren(img)
-  }
-  if(queue.length)thumbTimer=requestAnimationFrame(pump);
-  else thumbTimer=0
- }
- if(queue.length)thumbTimer=requestAnimationFrame(pump)
+ list.append(frag)
 }
 function closeShelf(){stopThumbBatch();$('play').hidden=false;$('shelf').hidden=true;wake()}
-for(let [i,title] of ['脆皮','奶糯','果香','混搭','第二弹'].entries()){
- let b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=()=>shelf(i);document.querySelector('nav').append(b)
-}
+$('shelfSearch').oninput=()=>renderShelf(false);
+$('randomBtn').onclick=()=>{
+ const untried=[];
+ for(let i=0;i<items.length;i++)if(!tried.has(i)&&i!==index)untried.push(i);
+ const pool=untried.length?untried:Array.from({length:items.length},(_,i)=>i).filter(i=>i!==index);
+ if(!pool.length)return;
+ const target=pool[floor(Math.random()*pool.length)];
+ closeShelf();choose(target);notify('随机选中 · '+items[target][0])
+};
 $('back').onclick=closeShelf;
-$('album').onclick=()=>{closeToppings(true);mirrCancel();$('play').hidden=true;$('shelf').hidden=false;shelf(index>=24?4:floor(index/6))};
+$('album').onclick=()=>{
+ closeToppings(true);mirrCancel();
+ $('play').hidden=true;$('shelf').hidden=false;
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（如 夜光、爆珠、草莓）';
+ $('shelfSearch').value='';
+ buildNav();
+ shelf(getItemSeries(index).key)
+};
 document.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='Escape'){
   if($('settings').open){$('settings').close();return}
-  if(!$('shelf').hidden){closeShelf();return}
+  if(!$('shelf').hidden){
+   if($('shelfSearch').value){$('shelfSearch').value='';renderShelf(false);return}
+   closeShelf();return
+  }
   if(toppingOpen){closeToppings();return}
  }
  if(!$('shelf').hidden||$('settings').open)return;
@@ -441,6 +595,8 @@ document.onkeydown=e=>{
  else if(e.code==='ArrowLeft'){e.preventDefault();prevItem()}
  else if(e.code==='KeyR'&&!e.repeat){e.preventDefault();choose(index)}
 };
+buildNav();
+$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（如 夜光、爆珠、草莓）';
 const savedLast=read('last');
 const parsedLast=savedLast!==undefined&&savedLast!==null&&savedLast!==''?Number(savedLast):NaN;
 const initialIndex=Number.isInteger(parsedLast)&&parsedLast>=0&&parsedLast<items.length?parsedLast:32;

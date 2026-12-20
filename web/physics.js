@@ -8,6 +8,9 @@ let bagOpen=false,bagTearAnim=0,bagTearStart=0,tornFilm=null;
 let bubbles=[],sparkles=[],cameraFlash=0,cameraFlashed=false,cameraFlashPos={x:216,y:216};
 let marble=null,lastClink=0,lastBubbleSpawn=0;
 function isBagged(){return !bagOpen}
+function getMeta(i){return (typeof extraMeta!=='undefined'&&extraMeta[i])||null}
+function hasMarble(i){let m=getMeta(i);return !!(recipes[i]&&recipes[i].mode==='ramune')||!!(m&&m.marble)}
+function hasSparkle(i){let m=getMeta(i);return !!(m&&m.sparkles)}
 function hexToRgb(hex){
  let clean=String(hex||'').replace('#','').trim();
  if(!/^[0-9a-fA-F]{6}$/.test(clean))return [244,162,29];
@@ -279,10 +282,10 @@ function startGame(id){
  body=body||layer(1);rgba=rgba||pixels(body.c,S,S);
  rgba.data.fill(0);body.c.putImageData(rgba,0,0);
  fill=hexToRgb(diyState.fillHex||items[index][5]);
- marble=mode==='ramune'?{x:216,y:196,vx:0,vy:0,r:23,rot:0}:null;
+ marble=hasMarble(id)?{x:216,y:196,vx:0,vy:0,r:23,rot:0}:null;
  for(let f of [strain,cut,shearX,shearY,sink,stretchX,stretchY])f.fill(0);
  resetLiquid();
- if(mode==='ramune'){
+ if(marble){
   for(let i=0;i<22;i++)spawnBubbles(range(88,344),range(108,356),1,14,range(.72,1.15));
   activeUntil=Date.now()+2800
  }else if(isBagged()&&diyState.bubbles>0){
@@ -378,7 +381,8 @@ function interact(p,x,y,now,first){
  let z=contactZone(x,y),r=recipe.radius;
  let n=0,l=0,rad=24,dir=1.46,spread=2.86,delay=0;
  let onFood=scene.data[texel(x,y)+3]>115;
- let discrete=['berries','tea','boba','honey','wine','fried','nuts','coconut','dumplings','halves','sticks','paw','tanghulu','ikura'].includes(mode);
+ let discrete=['berries','tea','boba','honey','wine','fried','nuts','coconut','dumplings','halves','sticks','paw','tanghulu','ikura'].includes(mode)&&zones.length>0;
+ let zr=z?z.r:r,zrY=z?z.rY:r;
  if(mode==='melon'&&z&&z.kind==='ice'){
   if(z.burst)return;
   z.burst=true;p.lastX=x;p.lastY=y;
@@ -393,7 +397,7 @@ function interact(p,x,y,now,first){
  if(discrete&&!z||!onFood&&!z)return;
  if(discrete&&z.burst)return;
  if(discrete){z.burst=true;x=z.x;y=z.y}
- if((mode==='scallop'||mode==='crab')&&!opened&&!z)return;
+ if((mode==='scallop'||mode==='crab')&&!opened&&!z&&zones.length>0)return;
  if(!first&&!discrete&&hypot(x-p.lastX,y-p.lastY)<r*(mode==='bun'?.8:.46))return;
  p.lastX=x;p.lastY=y;
  switch(mode){
@@ -425,7 +429,7 @@ function interact(p,x,y,now,first){
  break;
  case 'fried':n=expose(x,y,68,59,0,1);l=30;rad=30;spread=3.14;break;
  case 'sticks':case 'coconut':case 'dumplings':case 'paw':
- n=1;indent(x,y,z.r*1.65,0,0,.81);
+ n=1;indent(x,y,zr*1.65,0,0,.81);
  if(mode==='coconut'){l=2;rad=16}
  break;
  case 'milk':case 'cake':
@@ -434,7 +438,9 @@ function interact(p,x,y,now,first){
  n=expose(x,y,r*.85,r*.6,.4,.64);
  if(mode==='rice'&&x<208){l=0}else{l=mode==='soup'?10:4;rad=mode==='soup'?32:20}
  break;
- case 'citrus':if(!z||z.burst)return;z.burst=true;
+ case 'citrus':
+ if(!z){if(zones.length)return;n=expose(x,y,56,23,Math.atan2(y-216,x-216),.91);l=10;rad=22;break}
+ if(z.burst)return;z.burst=true;
  n=expose(z.x,z.y,56,23,Math.atan2(z.y-216,z.x-216),.91);l=10;rad=22;break;
  case 'apple':n=expose(x,y,57,13,Math.atan2(y-216,x-216),.83);l=3;rad=14;break;
  case 'potato':
@@ -444,8 +450,8 @@ function interact(p,x,y,now,first){
  case 'halves':n=expose(x,y,60,91,-.22,.75);l=21;rad=31;break;
  case 'nuts':n=splitShell(x,y,57,1,z);fragments(x,y,51,5,5);break;
  case 'tea':case 'boba':case 'wine':case 'honey':
- n=expose(x,y,z.r*1.36,z.rY*1.35,0,1);
- l=z.r>20?10:4;rad=z.r>20?23:13;delay=30;break;
+ n=expose(x,y,zr*1.36,zrY*1.35,0,1);
+ l=zr>20?10:4;rad=zr>20?23:13;delay=30;break;
  case 'root':n=splitShell(x,y,39,1);if(n)fragments(x,y,34,6,7);break;
  case 'crab':
  n=splitShell(x,y,52,1);if(n){l=14;rad=25;fragments(x,y,48,5,7)}break;
@@ -461,7 +467,7 @@ function interact(p,x,y,now,first){
  if(n)fragments(x,y,42,6,9,true);
  break;
  case 'tanghulu':
- n=splitShell(x,y,z.r*1.2,1,z)+expose(x,y,z.r*1.1,z.r*1.1,0,.95)+1;
+ n=splitShell(x,y,zr*1.2,1,z)+expose(x,y,zr*1.1,zr*1.1,0,.95)+1;
  l=14;rad=24;spread=3.14;delay=20;
  fragmentsCustom(x,y,30,9,8,['#fff1c8','#ffcf6b','#f2a33a','#e05344'],true);
  playClinkSafe(now,.28);
@@ -477,9 +483,9 @@ function interact(p,x,y,now,first){
  l=0;
  break;
  case 'ikura':
- n=expose(x,y,z.r*1.25,z.rY*1.25,0,1)+1;
+ n=expose(x,y,zr*1.25,zrY*1.25,0,1)+1;
  l=9;rad=16;spread=3.14;delay=14;
- fragmentsCustom(x,y,z.r*.9,6,4.5,['#ff8e2b','#ffbe5c','#e64f0c','#ffe6b0']);
+ fragmentsCustom(x,y,zr*.9,6,4.5,['#ff8e2b','#ffbe5c','#e64f0c','#ffe6b0']);
  break;
  case 'cornrib':
  n=splitShell(x,y,r*1.08,1);
@@ -537,6 +543,7 @@ function interact(p,x,y,now,first){
  }
  }
  if(l&&drops.length<138)releasePocket(x,y,l,rad,dir,spread,now,delay);
+ if(hasSparkle(index)&&mode!=='camera'&&mode!=='jelly')spawnSparkles(x,y,first?9:5,42,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
  if(first||discrete||now-lastYield>154){
  feedback('crack',first||discrete?1:.6);lastYield=now;
  shake=hard?1.85:mode==='palm'?.96:.39
@@ -548,8 +555,9 @@ function press(id,x,y,pressure=.5){
  if(mode==='lotus'&&isBagged()&&y<68){toggleBag(true);return}
  feedback('press');
  fingers.set(id,{x,y,lx:x,ly:y,startX:x,startY:y,lastX:x,lastY:y,born:now,move:now,next:now+620,drag:0,pressure,depth:.08,open:false,vx:0,vy:0,speedX:0,speedY:0});
- if(mode==='ramune'){spawnBubbles(x,y,10,28,1.05);activeUntil=max(activeUntil,now+2800)}
+ if(marble){spawnBubbles(x,y,10,28,1.05);activeUntil=max(activeUntil,now+2800)}
  else if(isBagged()&&diyState.bubbles>0){spawnBubbles(x,y,diyState.bubbles>=2?9:4,24,diyState.bubbles>=2?1.08:.78);activeUntil=max(activeUntil,now+2200)}
+ if(hasSparkle(index))spawnSparkles(x,y,4,26,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
  lastAction=now;wake()
 }
 function move(id,x,y,pressure=.5){
@@ -592,8 +600,8 @@ function advance(p,now,dt){
  interact(p,x,y,now,false);indent(x,y,recipe.radius*1.72,vx/n,vy/n,.94)
  }
  for(let a of parts){let w=clamp(1-hypot(a.x-p.x,a.y-p.y)/78);a.x+=vx*w*.44;a.y+=vy*w*.44}
- if(mode==='ramune'&&dist>3){spawnBubbles(p.x,p.y,2,18,1.02);activeUntil=max(activeUntil,now+2600)}
- else if(mode==='jelly'&&dist>4&&rand()<.55){spawnSparkles(p.x,p.y,2,26,['#7af3f7','#c4b5fd','#ff9de2','#e6fbff'])}
+ if(marble&&dist>3){spawnBubbles(p.x,p.y,2,18,1.02);activeUntil=max(activeUntil,now+2600)}
+ else if((mode==='jelly'||hasSparkle(index))&&dist>4&&rand()<(mode==='jelly'?.55:.42)){spawnSparkles(p.x,p.y,2,26,['#7af3f7','#c4b5fd','#ff9de2','#e6fbff','#fff08c'])}
  else if(isBagged()&&diyState.bubbles>0&&dist>4&&rand()<(diyState.bubbles>=2?.65:.28)){spawnBubbles(p.x,p.y,diyState.bubbles>=2?2:1,16,diyState.bubbles>=2?1.08:.76);activeUntil=max(activeUntil,now+2200)}
  }else if(now-p.opened<440){
  indent(p.x,p.y,r*1.62,0,0,.6+.4*clamp((now-p.opened)/354))
@@ -700,12 +708,12 @@ function update(now,dt){
   }
  }
  if(typeof updateToppings==='function')updateToppings(now,dt,bagged,pts,sampleSlimeVel);
- // Ambient bubbles (ramune, snow, DIY fizzy pouch)
- if(bagged&&(mode==='ramune'||(mode==='snow'&&snowTime)||(diyState.bubbles>0&&(pts.length||now<activeUntil)))){
-  let gap=mode==='ramune'?95:diyState.bubbles>=2?95:210;
-  if(now-lastBubbleSpawn>gap&&bubbles.length<(mode==='ramune'?36:diyState.bubbles>=2?54:24)){
+ // Ambient bubbles (ramune/marble fizz, snow, DIY fizzy pouch)
+ if(bagged&&(marble||(mode==='snow'&&snowTime)||(diyState.bubbles>0&&(pts.length||now<activeUntil)))){
+  let gap=marble?95:diyState.bubbles>=2?95:210;
+  if(now-lastBubbleSpawn>gap&&bubbles.length<(marble?36:diyState.bubbles>=2?54:24)){
    lastBubbleSpawn=now;
-   spawnBubbles(range(88,344),mode==='ramune'?range(290,362):range(316,362),mode==='ramune'||diyState.bubbles>=2?2:1,28,mode==='ramune'?1.05:diyState.bubbles>=2?1.08:.78)
+   spawnBubbles(range(88,344),marble?range(290,362):range(316,362),marble||diyState.bubbles>=2?2:1,28,marble?1.05:diyState.bubbles>=2?1.08:.78)
   }
  }
  for(let b of bubbles){
@@ -728,7 +736,7 @@ function update(now,dt){
   bagTearAnim=max(0,1-(now-bagTearStart)/450);
   if(bagTearAnim===0&&tornFilm){if(tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();tornFilm=null}
  }
- if(marble&&mode==='ramune'){
+ if(marble){
   marble.vx+=sin(now*.0019)*.012*h;
   marble.vy+=.055*h;
   for(let p of pts){
@@ -1108,6 +1116,14 @@ function drawJellyAura(c,now){
  }
  c.restore()
 }
+function drawDarkGlow(c,now){
+ let pulse=.5+.5*sin(now*.0026);
+ let [r,g,b]=fill||[122,243,247];
+ c.save();
+ c.globalCompositeOperation='lighter';
+ oval(c,216,214,164+pulse*18,158+pulse*16,radial(c,216,208,176+pulse*16,'rgba('+r+','+g+','+b+','+(.22+pulse*.14)+')','rgba(164,132,255,'+(.12+pulse*.09)+')','rgba('+r+','+g+','+b+',0)'));
+ c.restore()
+}
 function pressureClip(c){
  c.beginPath();
  for(let k=0;k<4;k++){
@@ -1133,7 +1149,9 @@ function render(c,t,now){
  }
  c.scale(1+squeeze*.009+(edgeLoad[1]+edgeLoad[3])*.016,1-squeeze*.013+(edgeLoad[0]+edgeLoad[2])*.014);c.translate(-216,-216);
  c.drawImage(scene.back.el,0,0,S,S);
- if(mode==='jelly')drawJellyAura(c,now);
+ let metaNow=getMeta(index),isDarkBg=typeof darkItems!=='undefined'&&darkItems.has(index);
+ if(mode==='jelly'||(metaNow&&metaNow.decor==='octopus'))drawJellyAura(c,now);
+ else if(isDarkBg)drawDarkGlow(c,now);
  let bagged=isBagged();
  c.save();
  if(bagged)pressureClip(c)
@@ -1154,7 +1172,7 @@ function render(c,t,now){
  })
  }
  if(typeof drawToppings==='function')drawToppings(c,now);
- if(mode==='ramune')drawMarble(c);
+ if(marble)drawMarble(c);
  drawBubbles(c);
  drawSparkles(c);
  if(bagged){
@@ -1203,5 +1221,6 @@ function frame(){
  update(now,dt);redraw(now);
  let shardsMoving=stuckShards.some(s=>abs(s.vx)+abs(s.vy)>.05);
  let topActive=typeof hasActiveToppings==='function'&&hasActiveToppings();
- if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||shardsMoving||topActive||now<activeUntil||now-lastAction<1420)wake()
+ let isDarkFrame=typeof darkItems!=='undefined'&&darkItems.has(index);
+ if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||isDarkFrame||marble||shardsMoving||topActive||now<activeUntil||now-lastAction<1420)wake()
 }

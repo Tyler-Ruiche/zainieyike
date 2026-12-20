@@ -22,7 +22,7 @@
 <header>
 <button class="round" id="album" type="button"><svg><use href="#book"/></svg>图鉴</button>
 <div class="head-mid">
-<button id="count" type="button" title="轻点切换第一弹 / 第二弹"></button>
+<button id="count" type="button" title="轻点切换系列"></button>
 <div class="title-row"><h1 id="title"></h1><span id="tag" hidden></span></div>
 </div>
 <button class="round" id="buzz" type="button" title="轻点切换震动，长按调整手感" aria-pressed="true"><svg><use href="#phone"/></svg>震动</button>
@@ -56,7 +56,12 @@
 </section>
 <section id="shelf" hidden>
 <div class="bar"><button id="back" class="round" type="button" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>捏捏图鉴</h2><b id="score"></b></div>
-<nav></nav><div id="cards"></div>
+<nav id="seriesNav" aria-label="图鉴系列"></nav>
+<div class="shelf-tools">
+<input id="shelfSearch" type="search" placeholder="搜126款名称或标签（如 夜光、爆珠、草莓）" aria-label="搜索捏捏乐">
+<button id="randomBtn" type="button">随机一款</button>
+</div>
+<div id="cards"></div>
 </section>
 </main>
 <dialog id="settings" tabindex="-1">

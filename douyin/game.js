@@ -209,7 +209,7 @@ function drawSealThread(c,style){
 }
 function printLabel(c,item,id){
  if(id===26||(typeof noPouch!=='undefined'&&noPouch.has(id)))return;
- let light=[1,4,12,14,17,23,24,28,34,37].includes(id);
+ let light=[1,4,12,14,17,23,24,28,34,37].includes(id)||(typeof extraMeta!=='undefined'&&!!(extraMeta[id]&&extraMeta[id].lightLabel));
  let col=id===35?'#3a2328':id===39?'#154f62':light?'#fff2dc':'#2b211c';
  let y=({0:262,29:311,30:157,34:248,35:318,37:300,39:266})[id]??242;
  local(c,212,y,id===1?.069:-.087,()=>{
@@ -1219,6 +1219,7 @@ function drawFood(c,b,id){
   c.restore();
   texture=5;break;
  }
+ default: if(typeof drawExtraFood==='function'&&typeof extraMeta!=='undefined'&&extraMeta[id]){texture=drawExtraFood(c,b,id);break}
  }
  return texture
 }
@@ -1274,6 +1275,7 @@ function zone(x,y,r,rY=r){
  if(zones)zones.push({x,y,r,rY,burst:false})
 }
 function locateRegions(id){
+ if(id>=42&&typeof locateExtraRegions==='function'){locateExtraRegions(id);return}
  if(id===3)zone(213,211,66,55);
  if(id===17)for(let p of [[216,141],[144,280],[288,280]])zone(p[0],p[1],61,63);
  if(id===16)for(let x of [140,292])zone(x,217,79,113);
@@ -1305,6 +1307,7 @@ function snowflake(c){
 }
 // Fixed cross sections are exposed by wear. The moving filling is a separate layer.
 function interior(id){
+ if(id>=42&&typeof drawExtraInterior==='function')return drawExtraInterior(id);
  let a=layer(1),c=a.c;
  let palettes={
  3:['#fff4d5','#ffe6ad','#d9902c'],16:['#ffc849','#ffaf37','#c3750f'],
@@ -1384,6 +1387,3094 @@ function interior(id){
  roughen(a,[33,34,36,39,40,41].includes(id)?8:id===0?17:24,.75);
  let d=c.getImageData(0,0,S,S).data;if(a.el.dispose)a.el.dispose();return d
 }
+
+// Shared registry and 24-template 2.5D procedural renderer for extra squishies (ids 42..125).
+const extraMeta = Object.create(null);
+
+function seriesIds(k){
+ return Object.keys(extraMeta).map(Number).filter(id=>extraMeta[id].series===k).sort((a,b)=>a-b);
+}
+
+const CATALOG_SERIES = [
+ { key: 'all', label: '全部', ids: () => Array.from({ length: items.length }, (_, i) => i) },
+ { key: 'second', label: '第二弹', ids: () => [...wave2Order] },
+ { key: 'bakery', label: '甜品烘焙', ids: () => seriesIds('bakery') },
+ { key: 'drinks', label: '茶饮冰品', ids: () => seriesIds('drinks') },
+ { key: 'street', label: '夜市小吃', ids: () => seriesIds('street') },
+ { key: 'fruits', label: '鲜果冻脆', ids: () => seriesIds('fruits') },
+ { key: 'cute', label: '萌物手作', ids: () => seriesIds('cute') },
+ { key: 'fantasy', label: '梦幻夜光', ids: () => seriesIds('fantasy') },
+ { key: 'crispy', label: '脆皮', ids: () => [0,1,2,3,4,5] },
+ { key: 'creamy', label: '奶糯', ids: () => [6,7,8,9,10,11] },
+ { key: 'fruity', label: '果香', ids: () => [12,13,14,15,16,17] },
+ { key: 'mix', label: '混搭', ids: () => [18,19,20,21,22,23] }
+];
+
+function getSeriesForItem(id){
+ for(let s of CATALOG_SERIES){
+  if(s.key==='all')continue;
+  if(s.ids().includes(id))return s;
+ }
+ return CATALOG_SERIES[1];
+}
+
+function registerExtraItems(list){
+ if(!Array.isArray(list))return;
+ for(let s of list){
+  items[s.id]=[s.name,s.bagTitle||s.name,s.bagSubtitle||'SQUISHY',s.bagStamp||s.tag,s.prompt||'按压捏开试试',s.fill||'ffd170'];
+  recipes[s.id]={mode:s.mode,hit:s.hit,rub:s.rub,delay:s.delay||165,radius:s.radius||48,memory:s.memory??.38,flex:s.flex??.68,flow:s.flow??.65,tip:s.tip||s.prompt};
+  extraMeta[s.id]=s;
+  wave2Tags[s.id]=s.tag;
+  if(s.noPouch)noPouch.add(s.id);
+  if(s.unbaggable)unbaggable.add(s.id);
+  if(s.dark)darkItems.add(s.id);
+ }
+}
+
+function extraSparkle(c,x,y,r,col='#ffffffea'){
+ local(c,x,y,0,()=>{
+  shape(c,[0,-r,'Q',r*.16,-r*.16,r,0,'Q',r*.16,r*.16,0,r,'Q',-r*.16,r*.16,-r,0,'Q',-r*.16,-r*.16,0,-r,'Z'],col);
+ });
+}
+
+function extraIceCube(c,x,y,w,h,a,tint='#bceeff'){
+ local(c,x,y,a,()=>{
+  shadow(c,5,5,2,'rgba(22,68,96,.3)');
+  let p=[-w*.82,-h*.66,w*.22,-h,w,-h*.38,w*.78,h*.76,-w*.22,h,-w*.96,h*.36,'Z'];
+  shape(c,p,lin(c,-w,-h,w,h,'#f7feffee',tint+'cc','#6bc0e0b8'),'#ffffffee',1.2);clearSh(c);
+  shape(c,[-w*.82,-h*.66,w*.22,-h,w*.08,-h*.04,-w*.88,h*.12,'Z'],'#ffffff6e');
+  shape(c,[-w*.48,-h*.46,w*.12,-h*.66],null,'#ffffffff',2);
+ });
+}
+
+function extraBlossom(c,x,y,r,col='#ffb6d1',core='#fff2a8',a=0){
+ local(c,x,y,a,()=>{
+  for(let i=0;i<5;i++){
+   local(c,0,0,i*TAU/5,()=>{
+    shape(c,[0,0,'C',-r*.55,-r*.35,-r*.52,-r*1.02,0,-r*.92,'C',r*.52,-r*1.02,r*.55,-r*.35,0,0,'Z'],lin(c,0,0,0,-r,col,'#fff2f7'));
+   });
+  }
+  oval(c,0,0,r*.24,r*.24,core);
+ });
+}
+
+function drawExtraFood(c,b,id){
+ const s=extraMeta[id];
+ if(!s)return 10;
+ const cols=s.colors||['#fff0c4','#eab35a','#9e5d18','#592b08'];
+ const c0=cols[0],c1=cols[1]||c0,c2=cols[2]||c1,c3=cols[3]||c2;
+ const d=s.decor||'';
+
+ switch(s.shape){
+ case 'pudding':{
+  shadow(c,18,16,5,'rgba(56,28,8,.46)');
+  oval(c,216,304,142,46,radial(c,192,294,148,'#fffdf8','#e8dfd2','#baa895'));clearSh(c);
+  let body=[102,292,'C',106,214,124,138,154,118,'C',184,102,248,102,278,118,'C',308,138,326,214,330,292,'Q',216,338,102,292,'Z'];
+  shape(c,body,radial(c,182,168,180,c0,c1,c2));
+  let cap=[132,148,'C',144,108,288,108,300,148,'C',284,162,276,204,264,196,'C',250,186,246,162,232,166,'C',216,172,216,222,198,214,'C',184,208,182,162,168,168,'C',154,174,146,162,132,148,'Z'];
+  shape(c,cap,radial(c,186,126,118,'#a34a12',c3,'#301003'));
+  shine(c,180,128,44,12,.72,-.18);shine(c,148,228,16,52,.32,-.12);
+  shine(c,268,164,9,18,.5,.1);
+  break;
+ }
+ case 'daifuku':{
+  if(d==='powder-sugar'){
+   ball(c,216,218,140,128,[c0,c1,c2,'#6e3b10'],.22);
+   // Cracked golden choux crown with piped cream peeking out
+   shape(c,[138,176,'Q',180,142,216,158,'Q',252,138,292,182,'Q',248,212,216,204,'Q',178,218,138,176,'Z'],radial(c,206,176,82,'#fffef8','#fff2cb','#e0c796'));
+   dust(c,216,192,126,240,['#fffef8','#ffffffcc','#f5e6c8'],3.6);
+   for(let i=0;i<36;i++)oval(c,range(118,314),range(138,266),range(4,12),range(2,5),'#ffffff42',null,0,range(0,TAU));
+  }else{
+   // Plump mochi daifuku with peekaboo strawberry heart cut
+   ball(c,216,220,144,132,[c0,c1,c2],.32);
+   dust(c,216,218,128,110,['#fffefe','#ffffff99'],3);
+   let heart=[216,172,'C',194,136,142,162,158,214,'C',168,248,200,270,216,284,'C',232,270,264,248,274,214,'C',290,162,238,136,216,172,'Z'];
+   shape(c,heart,radial(c,196,196,86,'#ff9eb0',c3,'#9e182e'));
+   oval(c,216,218,18,22,'#ffd8d8bb');
+   shape(c,[216,172,'C',194,136,142,162,158,214,'C',168,248,200,270,216,284,'C',232,270,264,248,274,214,'C',290,162,238,136,216,172,'Z'],null,'#fff8faee',5);
+   shine(c,184,186,16,9,.75,-.5);
+  }
+  break;
+ }
+ case 'lavacake':{
+  shadow(c,18,16,5,'rgba(32,42,20,.46)');
+  oval(c,216,262,138,76,radial(c,206,256,142,c1,c2,'#1e3015'));clearSh(c);
+  rect(c,86,164,260,104,36,lin(c,86,216,346,216,c2,c1,c0,c1,c2));
+  oval(c,216,168,130,68,radial(c,196,154,138,c0,c1,c2));
+  // Glossy overflowing matcha molten lava pool
+  let lava=[168,156,'C',180,130,252,130,264,156,'C',278,186,254,234,240,268,'C',232,286,218,284,216,248,'C',214,224,200,208,188,222,'C',174,238,158,184,168,156,'Z'];
+  shape(c,lava,radial(c,206,162,88,'#eaffb0',c3,'#2a6e22'));
+  shine(c,198,156,28,11,.78,-.2);shine(c,230,224,6,18,.6,.1);
+  dust(c,216,176,120,140,['#3f7826','#d9f2a8','#fffdf2'],2.2);
+  break;
+ }
+ case 'layeredBrick':{
+  if(d==='ocean-brick'){
+   local(c,216,216,-.08,()=>{
+    shadow(c,16,15,5,'rgba(16,58,76,.42)');
+    rect(c,-126,-118,252,236,24,lin(c,-126,-118,126,118,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-124,-116,248,232,22,'#00000000');c.clip();
+    for(let i=0;i<5;i++)shape(c,[-134,-50+i*36,'Q',0,-72+i*34,134,-42+i*38],null,i%2?'#ffffff94':'#e6ffff55',10);
+    for(let i=0;i<24;i++)oval(c,range(-110,110),range(-100,100),range(2,8),range(2,8),'#ffffff55','#ffffffbb',.8);
+    shine(c,-56,-56,64,22,.45,-.3);
+    c.restore();
+    rect(c,-126,-118,252,236,24,null,'#ffffffaa',2);
+   });
+  }else if(d==='milk-pillows'){
+   for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+    local(c,156+i*120,158+j*116,(i-j)*.09,()=>{
+     block(c,-54,-46,108,92,20,[c0,c1,c2]);
+     dust(c,0,0,46,60,['#ffffffcc','#fff5d6','#d99834'],2.2);
+     shine(c,-18,-18,26,9,.5,-.3);
+    });
+   }
+  }else if(d==='chili-tofu'){
+   for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+    local(c,156+i*120,162+j*114,(i+j-1)*.07,()=>{
+     block(c,-52,-46,104,92,14,[c0,c1,c2]);
+     oval(c,0,0,34,26,'#c2250b88');
+     dust(c,0,0,40,28,['#ff4d1a','#63a82c','#fff0b8'],2.6);
+    });
+   }
+  }else if(d==='sauce-wrap'){
+   local(c,216,216,-.22,()=>{
+    shadow(c,16,14,5,'rgba(56,22,8,.46)');
+    rect(c,-146,-68,292,136,36,lin(c,-146,-68,146,68,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-144,-66,288,132,34,'#00000000');c.clip();
+    for(let i=-3;i<=3;i++)shape(c,[i*42,-70,'Q',i*42+14,0,i*42-8,70],null,i%2?'#8c260a66':'#fff1ba55',8);
+    shine(c,-40,-28,72,14,.55,-.05);
+    dust(c,0,0,120,38,['#5ba62c','#ffeaa6','#cc290e'],3.2);
+    c.restore();
+   });
+  }else{
+   // tiramisu (cocoa-dust), napoleon, walnuts
+   local(c,216,216,-.06,()=>{
+    shadow(c,18,16,5,'rgba(44,20,8,.48)');
+    rect(c,-128,-112,256,224,18,lin(c,-128,-112,128,112,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-126,-110,252,220,16,'#00000000');c.clip();
+    for(let i=0;i<5;i++){
+     let y=-72+i*42;
+     c.fillStyle=i%2?(d==='cocoa-dust'?'#f7efe2':'#fff4d6'):c2;
+     c.fillRect(-130,y,260,20);
+    }
+    if(d==='cocoa-dust'){
+     c.fillStyle=radial(c,-20,-30,180,'#6e3a20','#4a2212','#291108');c.fillRect(-130,-112,260,118);
+     dust(c,0,-52,118,280,['#38160a','#784326','#1e0b05'],2.6);
+    }else if(d==='napoleon'){
+     for(let x of [-74,0,74])ball(c,x,-68,26,30,['#ff9eb0','#e32436','#8e0d1a'],.55);
+     dust(c,0,-20,120,140,['#fff8e6','#f0c16b','#a8631a'],2.6);
+    }else if(d==='walnuts'){
+     c.fillStyle=radial(c,-20,-30,180,c0,c1,c2);c.fillRect(-130,-112,260,224);
+     for(let [wx,wy,wa] of [[-58,-48,.3],[48,-52,-.4],[0,6,.2],[-54,54,-.3],[60,48,.5]]){
+      ball(c,wx,wy,26,20,['#f0cb8a','#b57933','#5c330c'],.28,wa);
+      shape(c,[wx-12,wy,wx+12,wy],null,'#4a260877',2);
+     }
+     dust(c,0,0,124,180,['#30160b','#784326','#ffdca8'],2.2);
+    }
+    shine(c,-56,-56,64,16,.24,-.22);
+    c.restore();
+    rect(c,-128,-112,256,224,18,null,'#ffffff55',1.5);
+   });
+  }
+  break;
+ }
+ case 'macaron':{
+  const layers=[[-52,66,'#ff94c2','#ffdeed','#d94e88'],[48,26,'#7ce8d0','#d8fff5','#2c9e87'],[0,-38,'#c6a3ff','#f0e6ff','#784ec4']];
+  for(let [ox,oy,mid,hi,sh] of layers){
+   local(c,216+ox,216+oy,ox*.003,()=>{
+    shadow(c,12,11,4,'rgba(52,24,48,.36)');
+    oval(c,0,16,86,38,sh);clearSh(c);
+    oval(c,0,4,86,38,'#fffdf7');
+    for(let i=-7;i<=7;i++)oval(c,i*10.5,8+abs(i)*.4,6.2,5.5,pick([hi,mid]));
+    oval(c,0,-10,86,38,radial(c,-26,-24,104,hi,mid,sh));
+    shine(c,-28,-22,36,11,.68,-.22);
+   });
+  }
+  break;
+ }
+ case 'swirlRoll':{
+  ball(c,216,216,144,132,[c0,c1,c2],.24);
+  c.save();oval(c,216,216,140,128);c.clip();
+  let p=[];
+  for(let i=0;i<420;i++){let a=i*.09,rr=2+i*.31;p.push(216+sin(a)*rr,216+cos(a)*rr*.92)}
+  shape(c,p,null,'#4a210a',12);shape(c,p,null,'#b5692c',6);
+  // Thick glossy cream cheese icing ribbons
+  let icing=[102,164,'C',148,136,184,232,226,182,'C',262,144,296,216,328,176,'M',114,254,'C',166,220,236,288,314,236];
+  c.lineCap='round';
+  c.translate(3,5);shape(c,icing,null,'rgba(54,24,6,.36)',22);c.translate(-3,-5);
+  shape(c,icing,null,'#f7f3ea',20);
+  c.translate(-1.5,-1.5);shape(c,icing,null,'#ffffff',10);
+  c.translate(1.5,1.5);
+  dust(c,216,216,128,120,['#5c280b','#d98e3a','#fff4cf'],2.2);
+  c.restore();
+  break;
+ }
+ case 'pancakeStack':{
+  for(let i=0;i<3;i++){
+   let y=276-i*52;
+   shadow(c,12,10,4,'rgba(64,34,12,.34)');
+   oval(c,216,y+16,122-i*6,48,'#fff4d6');clearSh(c);
+   rect(c,94+i*6,y-14,244-i*12,34,16,'#fff4d8');
+   oval(c,216,y-14,122-i*6,48,radial(c,192,y-28,136,c0,c1,c2));
+  }
+  // Dripping glossy amber maple syrup
+  let syr=[136,162,'C',156,126,276,126,296,162,'C',284,180,276,228,266,216,'C',256,204,246,184,230,188,'C',216,192,210,256,194,248,'C',180,242,182,184,166,186,'C',152,188,144,174,136,162,'Z'];
+  shape(c,syr,radial(c,196,154,104,'#ffd16b',c3,'#6b2806'));
+  shine(c,194,154,28,8,.72,-.15);
+  // Melting butter pat
+  local(c,216,148,.22,()=>{
+   shadow(c,6,6,2,'rgba(82,42,6,.36)');
+   rect(c,-28,-22,56,44,8,lin(c,-28,-22,28,22,'#fffbd6','#ffe67a','#e5b22e'));clearSh(c);
+   shine(c,-8,-8,14,5,.8,-.2);
+  });
+  break;
+ }
+ case 'cheesecakeWedge':{
+  shadow(c,18,16,5,'rgba(52,24,8,.46)');
+  let side=[84,218,224,334,348,256,208,154,'Z'];
+  shape(c,side,lin(c,92,260,342,260,c0,c1,'#c79440'));clearSh(c);
+  // Blistered dark-mahogany burnt Basque top
+  let top=[84,218,'C',114,134,196,94,278,118,'C',324,132,354,194,348,256,208,154,'Z'];
+  shape(c,top,radial(c,206,156,158,'#9c561d',c2,c3));
+  for(let i=0;i<18;i++)oval(c,range(128,312),range(118,208),range(6,18),range(4,12),'rgba(32,12,4,.26)',null,0,range(0,TAU));
+  // Smooth creamy custard cut face
+  shape(c,[84,218,208,154,224,334,84,274,'Z'],lin(c,154,160,154,326,'#fffde8',c0,'#e8c67a'));
+  shine(c,134,234,34,10,.45,.32);
+  break;
+ }
+ case 'croissant':{
+  local(c,216,222,-.18,()=>{
+   shadow(c,18,16,5,'rgba(56,24,6,.48)');
+   let cr=[-156,56,'C',-148,-46,-74,-108,0,-108,'C',74,-108,148,-46,156,56,'C',118,32,68,2,0,2,'C',-68,2,-118,32,-156,56,'Z'];
+   shape(c,cr,lin(c,0,-108,0,54,c0,c1,c2));clearSh(c);
+   c.save();path(c,cr);c.clip();
+   for(let x of [-96,-48,0,48,96]){
+    oval(c,x,-42,34+abs(x===0?16:0),78,radial(c,x-10,-64,86,c0,c1,c2),'#6b310a55',2.2);
+   }
+   // Glossy dark chocolate dip on right half
+   shape(c,[28,-118,176,-118,176,78,56,78,'Q',36,12,28,-118,'Z'],radial(c,92,-38,118,'#6e3a28',c3,'#1e0a04'));
+   shine(c,94,-42,38,12,.45,.35);
+   // Toasted sliced almonds
+   for(let [ax,ay,aa] of [[68,-58,.4],[102,-24,-.3],[76,12,.7],[122,16,.1],[48,-24,-.6],[112,-58,.2]]){
+    oval(c,ax,ay,12,6,'#f7e2b2','#b37c39',1,aa);
+   }
+   c.restore();
+  });
+  break;
+ }
+ case 'tartBowl':{
+  if(d==='moon-shell'){
+   // Bioluminescent fluted scallop seashell cradling glowing moon pearl
+   oval(c,216,222,162,148,radial(c,216,214,162,'#7ef7fa44','#b08cff30','#00000000'));
+   shadow(c,14,14,4,'rgba(12,18,48,.52)');
+   let shl=[82,256,'C',64,158,126,90,216,90,'C',306,90,368,158,350,256,'Q',216,356,82,256,'Z'];
+   shape(c,shl,radial(c,196,154,190,c0,c1,c2));clearSh(c);
+   for(let i=-4;i<=4;i++){
+    let a=i*.24;
+    shape(c,[216,318,216+sin(a)*152,318-cos(a)*226],null,'#ffffff55',3.2);
+   }
+   ball(c,216,228,48,46,['#ffffff','#dff9ff','#b099ff','#5e4c9e'],.95);
+   for(let i=0;i<10;i++)extraSparkle(c,range(118,314),range(114,296),range(4,10),'#eaffffdd');
+  }else if(d==='pineapple-ring'){
+   shadow(c,15,14,4,'rgba(64,38,4,.42)');
+   oval(c,216,216,144,140,radial(c,186,184,164,c0,c1,c2));clearSh(c);
+   c.save();c.globalCompositeOperation='destination-out';oval(c,216,216,42,42,'#fff');c.restore();
+   c.save();oval(c,216,216,142,138);c.clip();
+   for(let i=0;i<24;i++){let a=TAU*i/24;shape(c,[216,216,216+cos(a)*148,216+sin(a)*148],null,i%2?'#fff8b855':'#a8640833',3)}
+   shine(c,168,156,56,22,.48,-.5);
+   c.restore();
+  }else if(d==='cheese-boat'){
+   shadow(c,16,15,5,'rgba(52,22,8,.46)');
+   oval(c,216,224,158,94,radial(c,216,224,160,'#7c3530','#4e1c1b','#2b0d0d'),null,0,-.18);clearSh(c);
+   oval(c,216,220,136,72,radial(c,192,204,136,c0,c1,c2),null,0,-.18);
+   for(let i=0;i<14;i++)oval(c,range(122,310),range(180,256),range(8,22),range(5,12),pick(['#c86b1866','#fff6bd88']),null,0,range(0,TAU));
+   shine(c,182,200,48,14,.55,-.24);
+  }else{
+   // Bowl / tart shell base
+   shadow(c,16,15,5,'rgba(48,24,8,.42)');
+   if(d==='blueberry-top'){
+    star(c,216,218,150,18,'#e5b368','#a66a24');clearSh(c);
+    oval(c,216,218,128,124,radial(c,196,196,134,c0,c1,c2));
+    for(let i=0;i<14;i++){
+     let a=range(0,TAU),rr=i<4?i*16:range(42,96);
+     ball(c,216+cos(a)*rr,218+sin(a)*rr,22,20,['#9ba4d4','#525b91','#232547'],.72);
+    }
+   }else{
+    oval(c,216,218,144,138,radial(c,188,188,156,'#fffdfa','#e2d8cb','#b09e8c'));clearSh(c);
+    oval(c,216,218,126,120,radial(c,192,188,136,c0,c1,c2));
+    if(d==='torched-sugar'){
+     for(let i=0;i<22;i++)oval(c,range(128,304),range(134,300),range(8,26),range(5,16),pick(['#692c0555','#d97b1444','#fff6ba55']),null,0,range(0,TAU));
+     shape(c,[138,188,212,216,288,174,'M',212,216,238,296],null,'#4a1d04aa',2.4);
+     shine(c,176,174,56,22,.62,-.36);
+    }else if(d==='mango-sago'){
+     for(let [mx,my] of [[168,174],[248,182],[184,256],[258,248],[214,212]])rect(c,mx-18,my-18,36,36,8,'#ffbc24','#fff0a0',1.2);
+     for(let i=0;i<24;i++)oval(c,range(118,314),range(126,306),6.5,6.5,'#ffffffcc');
+     for(let i=0;i<16;i++)oval(c,range(118,314),range(126,306),5,3,'#e84c4e',null,0,range(0,TAU));
+    }else if(d==='mango-milk'){
+     shine(c,174,166,52,20,.6,-.4);
+     for(let [mx,my,ma] of [[186,216,-.4],[246,204,.5],[216,258,.1]])oval(c,mx,my,36,20,lin(c,mx-28,my-14,mx+28,my+14,'#ffe475','#f7a40d'),null,0,ma);
+    }else if(d==='bingfen'){
+     for(let i=0;i<20;i++)oval(c,range(122,310),range(128,302),9,6,pick(['#d92d3a','#fffaf0','#b5783a','#8cc244']),null,0,range(0,TAU));
+     for(let i=0;i<14;i++)extraIceCube(c,range(138,294),range(140,290),12,11,range(-.6,.6),'#fff2d6');
+     shine(c,174,168,54,18,.5,-.35);
+    }
+   }
+  }
+  break;
+ }
+ case 'cupDrink':{
+  // Tilted straw peeking top-right
+  local(c,248,118,.34,()=>{
+   shadow(c,4,4,2,'rgba(36,20,10,.32)');
+   rect(c,-10,-72,20,118,6,lin(c,-10,0,10,0,c3,'#ffffffaa',c3));clearSh(c);
+  });
+  // Tapered cold drink cup silhouette
+  shadow(c,18,16,5,'rgba(44,24,10,.42)');
+  let cup=[114,132,318,132,286,356,146,356,'Z'];
+  shape(c,cup,lin(c,124,142,308,354,c0,c1,c2));clearSh(c);
+  c.save();path(c,cup);c.clip();
+  // Diagonal swirl / layered drink art
+  for(let i=0;i<4;i++)shape(c,[104,200+i*42,'Q',216,174+i*38,328,220+i*36],null,i%2?'#ffffff4a':c3+'55',18);
+  // Translucent ice cubes inside cup
+  if(!['whip-frappe','snow-berry'].includes(d)){
+   for(let [ix,iy,ia] of [[168,184,-.3],[236,196,.4],[198,228,-.15],[256,246,.2]])extraIceCube(c,ix,iy,19,17,ia,'#ffffff');
+  }
+  // Boba pearls at bottom
+  if(d==='ruby-boba'||d==='taro-boba'){
+   for(let i=0;i<16;i++)ball(c,156+(i%5)*28+range(-6,6),326-floor(i/5)*24+range(-5,5),13,13,d==='ruby-boba'?['#ff8c9e','#d91f48','#5c081a']:['#a885c7','#52366e','#241536'],.8);
+  }
+  if(d==='green-grape'){
+   for(let i=0;i<8;i++)ball(c,158+range(0,116),range(168,312),18,17,['#e8ffbd','#8dd944','#438016'],.6);
+  }
+  if(d==='peach-tea'){
+   for(let [px,py] of [[182,256],[244,234]])oval(c,px,py,30,22,'#ff9eb099',null,0,.4);
+  }
+  shine(c,148,228,16,96,.44,.12);
+  c.restore();
+  // Whipped cream dome lid vs flat rim
+  oval(c,216,134,104,22,radial(c,196,128,108,'#ffffff','#f0ece6','#c9bfb4'),'#ffffffcc',2);
+  if(d==='whip-frappe'||d==='snow-berry'||d==='taro-boba'||d==='purple-swirl'){
+   ball(c,216,118,74,34,['#ffffff','#f7f4ee','#ddd2c5'],.25);
+   ball(c,216,98,46,28,['#ffffff','#f7f4ee','#ddd2c5'],.3);
+   if(d==='snow-berry')ball(c,228,84,22,24,['#ff9eb0','#e32436','#8e0d1a'],.7);
+  }
+  break;
+ }
+ case 'fizzyPouch':{
+  let liq=[54,60,'C',138,52,294,52,378,60,'C',386,142,386,292,378,376,'C',294,384,138,384,54,376,'C',46,292,46,142,54,60,'Z'];
+  shape(c,liq,radial(c,196,178,242,c0,c1,c2));
+  c.save();path(c,liq);c.clip();
+  for(let i=0;i<6;i++){
+   let y=82+i*56;
+   shape(c,[30,y,'C',130,y-22,220,y+24,404,y-14],null,i%2?'rgba(255,255,255,.3)':'rgba(255,255,255,.18)',14);
+  }
+  if(d==='lemon-fizz'){
+   for(let [lx,ly,lr,la] of [[156,162,48,.2],[276,266,44,-.4]]){
+    local(c,lx,ly,la,()=>{
+     oval(c,0,0,lr,lr,'#ffe033','#fffef0',5);
+     for(let k=0;k<8;k++){let a=TAU*k/8;shape(c,[0,0,cos(a)*lr*.85,sin(a)*lr*.85],null,'#fffbd6cc',3)}
+    });
+   }
+  }else if(d==='sakura-fizz'){
+   for(let [sx,sy,sr,sa] of [[148,148,24,.3],[284,174,20,-.5],[174,296,22,.1],[278,284,18,.6],[214,228,16,-.2]])extraBlossom(c,sx,sy,sr,'#ffa6c8','#fff2a8',sa);
+  }else if(d==='mung-slush'){
+   dust(c,216,220,165,420,['#2f5922','#8cb05c','#eef7d4','#4b6e29'],2.6);
+  }else if(d==='cosmic-soda'){
+   oval(c,168,166,118,98,radial(c,168,166,118,'#ff77d666','#6b52ff33','#00000000'));
+   oval(c,268,268,128,118,radial(c,268,268,128,'#7cf6ff66','#528aff33','#00000000'));
+   for(let i=0;i<18;i++)extraSparkle(c,range(68,364),range(74,358),range(4,12),pick(['#ffffffea','#a8ffffdd','#ffbae4dd']));
+  }
+  for(let i=0;i<78;i++){
+   let bx=range(56,376),by=range(64,368),br=range(1.4,7.4);
+   oval(c,bx,by,br,br,'#ffffff38','#ffffffa8',.8);
+   if(br>3.4)oval(c,bx-br*.3,by-br*.3,br*.26,br*.2,'#ffffffff');
+  }
+  shine(c,152,136,104,48,.3,-.28);
+  c.restore();
+  break;
+ }
+ case 'corndogStick':{
+  local(c,212,216,-.62,()=>{
+   // Bamboo skewer stick
+   shadow(c,8,8,3,'rgba(44,18,6,.42)');
+   rect(c,-9,92,18,96,7,lin(c,-9,140,9,140,'#805128','#ebd19c','#9e6d39'));clearSh(c);
+   if(d==='scored-sausage'){
+    shadow(c,16,15,5,'rgba(52,16,6,.48)');
+    rect(c,-58,-146,116,246,56,lin(c,-58,0,58,0,c2,c1,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-56,-144,112,242,54,'#00000000');c.clip();
+    for(let i=-3;i<=3;i++)shape(c,[-60,i*36-18,60,i*36+18,'M',-60,i*36+18,60,i*36-18],null,'#4a0b0588',4.5);
+    shine(c,-22,-32,16,86,.58,0);
+    dust(c,0,-20,90,48,['#fff3c4','#cc3d0e','#5e8c24'],2.2);
+    c.restore();
+   }else{
+    // Crunchy golden corn dog + ketchup/mustard zigzag
+    shadow(c,16,15,5,'rgba(56,24,6,.48)');
+    rect(c,-64,-144,128,246,60,lin(c,-64,0,64,0,c2,c1,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-62,-142,124,242,58,'#00000000');c.clip();
+    dust(c,0,-20,124,260,['#6b3105','#f5c14d','#fff2ba','#b86214'],3.4);
+    let zig=[-48,-102,'C',62,-82,-54,-38,54,-18,'C',-54,14,58,42,-44,68];
+    c.lineCap='round';
+    shape(c,zig,null,c3,15);shape(c,[-44,-88,'C',54,-66,-48,-24,48,2,'C',-48,28,50,58,-38,80],null,'#ffd836',11);
+    shine(c,-22,-38,16,74,.28,0);
+    c.restore();
+   }
+  });
+  break;
+ }
+ case 'ballCluster':{
+  const n=s.zoneCount||(d==='durian-lobes'?3:d==='twin-cherry'?2:6);
+  if(d==='twin-cherry'){
+   shape(c,[162,254,'Q',202,138,242,88,'M',272,254,'Q',248,148,242,88],null,'#4a7a22',7);
+   leaf(c,242,88,-.55);
+   ball(c,160,262,64,58,[c0,c1,c2,'#26040a'],.92);
+   ball(c,272,262,64,58,[c0,c1,c2,'#26040a'],.92);
+  }else if(d==='durian-lobes'){
+   for(let [dx,dy,da] of [[156,222,-.32],[276,228,.28],[216,178,.04]]){
+    local(c,dx,dy,da,()=>{
+     ball(c,0,0,74,56,[c0,c1,c2],.32);
+     shape(c,[-38,-8,'Q',0,12,38,-6],null,'#b5741044',5);
+    });
+   }
+  }else if(d==='muscat-cluster'){
+   shape(c,[216,84,216,128],null,'#5b4628',9);leaf(c,216,112,-.6);
+   const pts=[[178,158],[254,158],[144,216],[216,216],[288,216],[180,276],[252,276],[216,326]];
+   for(let [gx,gy] of pts)ball(c,gx,gy,46,44,[c0,c1,c2],.78);
+  }else{
+   for(let i=0;i<min(6,n-1);i++){
+    let a=TAU*i/min(6,n-1);
+    let gx=216+sin(a)*92,gy=216-cos(a)*86;
+    ball(c,gx,gy,48,46,[c0,c1,c2],d==='bayberry'?.18:.58);
+    if(d==='takoyaki'){
+     oval(c,gx,gy-16,34,14,'#3b1808cc');shape(c,[gx-26,gy-18,'Q',gx,gy-6,gx+26,gy-18],null,'#fff5db',4);
+     dust(c,gx,gy-16,22,12,['#2d6e26','#f0be7a'],2.4);
+    }else if(d==='sesame-glaze'){
+     dust(c,gx,gy,34,20,['#fff5cc','#e0a83a'],1.8);
+    }else if(d==='lychee-peel'){
+     shape(c,[gx-34,gy+12,'Q',gx,gy+54,gx+34,gy+12],null,c3,18);
+    }else if(d==='bayberry'){
+     dust(c,gx,gy,40,36,[c0,'#6e0a26','#ffffffbb'],2.2);
+    }
+   }
+   ball(c,216,216,52,50,[c0,c1,c2],d==='bayberry'?.18:.58);
+   if(d==='takoyaki'){
+    oval(c,216,198,38,16,'#3b1808cc');shape(c,[188,196,'Q',216,210,244,196],null,'#fff5db',4.5);
+    dust(c,216,198,26,14,['#2d6e26','#f0be7a'],2.5);
+   }else if(d==='bayberry')dust(c,216,216,42,40,[c0,'#6e0a26','#ffffffbb'],2.2);
+  }
+  break;
+ }
+ case 'dumpling':{
+  shadow(c,18,16,5,'rgba(56,36,14,.42)');
+  oval(c,216,228,144,126,radial(c,192,196,154,c0,c1,c2));clearSh(c);
+  if(d==='scallion-sesame'){
+   // Crispy pan-fried bottom halo peeking out
+   oval(c,216,328,128,28,'#a3551288');
+  }
+  c.save();oval(c,216,228,142,124);c.clip();
+  for(let i=0;i<14;i++){
+   let a=TAU*i/14;
+   shape(c,[216+cos(a)*16,188+sin(a)*12,'Q',216+cos(a+.2)*72,188+sin(a+.2)*58,216+cos(a+.15)*136,218+sin(a+.15)*112],null,'#b89c7e4d',3);
+   shape(c,[216+cos(a)*16,188+sin(a)*12,'Q',216+cos(a+.2)*70,186+sin(a+.2)*56,216+cos(a+.15)*130,214+sin(a+.15)*108],null,'#ffffff94',2);
+  }
+  oval(c,216,188,26,20,radial(c,210,182,28,c0,c1,'#c7ad8a'));
+  if(d==='scallion-sesame'){
+   for(let i=0;i<28;i++)oval(c,range(136,296),range(136,286),3.6,2.2,'#1e140f',null,0,range(0,TAU));
+   for(let i=0;i<12;i++)oval(c,range(148,284),range(150,276),7.5,4.2,'#5aa62a','#b8e86a',1.2,range(0,TAU));
+  }else{
+   oval(c,216,228,84,66,radial(c,216,228,88,'#f2b33d38','#f2a32d18','#00000000'));
+  }
+  shine(c,168,176,34,14,.5,-.45);
+  c.restore();
+  break;
+ }
+ case 'bubbleWaffle':{
+  shadow(c,16,15,5,'rgba(64,34,8,.46)');
+  let hex=[216,66,346,142,346,292,216,368,86,292,86,142,'Z'];
+  shape(c,hex,radial(c,216,216,162,c1,c2,'#7a3e0b'));clearSh(c);
+  for(let row=-2;row<=2;row++){
+   let cnt=5-abs(row);
+   for(let col=0;col<cnt;col++){
+    let bx=216+(col-(cnt-1)/2)*64,by=216+row*56;
+    ball(c,bx,by,28,27,[c0,c1,c2],.48);
+   }
+  }
+  break;
+ }
+ case 'friesBundle':{
+  // Golden crisp fanned French fries emerging from red-cream pocket sleeve
+  for(let i=-4;i<=4;i++){
+   local(c,216+i*22,196+abs(i)*6,i*.09,()=>{
+    shadow(c,5,5,2,'rgba(56,28,6,.36)');
+    rect(c,-12,-112-abs(i%2)*16,24,186,5,lin(c,-12,0,12,0,'#b86e0c',c0,c1,'#965208'));clearSh(c);
+    dust(c,0,-36,24,8,['#fffdf0'],1.4);
+   });
+  }
+  // Retro crimson-cream paper carton pocket
+  shadow(c,14,14,4,'rgba(48,14,10,.46)');
+  shape(c,[114,228,'Q',216,262,318,228,288,366,144,366,'Z'],lin(c,114,228,318,366,'#f03a3a',c3,'#851114'));clearSh(c);
+  oval(c,216,296,42,32,'#fff8e6');
+  oval(c,216,296,26,20,radial(c,210,290,26,'#ff594d','#c21414'));
+  break;
+ }
+ case 'crayfish':{
+  // Sculptural top-down spicy scarlet crayfish with garlic butter & scallions
+  shape(c,[188,118,'C',138,68,86,88,68,142,'M',244,118,'C',294,68,346,88,364,142],null,'#8f1c0b',4);
+  for(let sgn of [-1,1]){
+   local(c,216,216,0,()=>{
+    c.scale(sgn,1);
+    for(let i=0;i<3;i++)shape(c,[42,-8+i*32,96,-2+i*36,118,24+i*34],null,c2,12);
+    // Plump curved claw
+    shadow(c,8,8,3,'rgba(52,10,6,.42)');
+    shape(c,[38,-36,'Q',86,-76,84,-138,'Q',58,-102,42,-66,'Z'],lin(c,42,-132,84,-52,c0,c1,c2));
+    shape(c,[84,-138,'Q',114,-116,94,-66,'Q',82,-84,84,-138,'Z'],lin(c,82,-132,104,-66,c0,c1,c2));clearSh(c);
+   });
+  }
+  // Tail fan
+  for(let a of [-.48,-.24,0,.24,.48])local(c,216,312,a,()=>oval(c,0,34,20,38,lin(c,0,0,0,70,c1,c2)));
+  // Segmented carapace body
+  for(let i=3;i>=0;i--)oval(c,216,218+i*24,62-i*8,28,radial(c,200,210+i*24,64,c0,c1,c2));
+  oval(c,216,174,64,74,radial(c,192,148,88,c0,c1,c2));
+  oval(c,192,122,7,7,'#1a0c0a');oval(c,240,122,7,7,'#1a0c0a');
+  // Garlic butter & scallion flecks
+  dust(c,216,204,88,42,['#ffe480','#fff3c4','#d47a14'],3.4);
+  for(let i=0;i<10;i++)oval(c,range(168,264),range(148,292),6,3.6,'#5aa62a','#b8e86a',1,range(0,TAU));
+  break;
+ }
+ case 'splitFruit':{
+  if(d==='frost-berry'){
+   shadow(c,16,15,5,'rgba(64,12,24,.44)');
+   let bp=[216,104,'C',124,104,78,202,138,296,'Q',216,396,294,296,'C',354,202,308,104,216,104,'Z'];
+   shape(c,bp,radial(c,182,172,188,c0,c1,c2));clearSh(c);
+   for(let i=0;i<44;i++)oval(c,range(128,304),range(144,322),3.2,5.6,'#ffd86b','#8f240e',.5,range(-.3,.3));
+   leaf(c,216,112,-2.6);leaf(c,216,112,-.55);leaf(c,216,112,-1.57);
+   dust(c,216,226,120,160,['#ffffffcc','#d6f7ffbb'],2.8);
+   shine(c,168,182,30,52,.44,.32);
+  }else if(d==='cantaloupe'){
+   let rind=[78,218,'C',104,356,328,356,354,218,'C',312,182,120,182,78,218,'Z'];
+   shadow(c,16,14,5,'rgba(56,30,10,.42)');
+   shape(c,rind,radial(c,216,292,158,'#a3c978','#668c40','#3d5922'));clearSh(c);
+   shape(c,[88,218,'C',122,316,310,316,344,218,'C',298,128,134,128,88,218,'Z'],radial(c,192,172,156,c0,c1,c2));
+   for(let i=-3;i<=3;i++)shape(c,[216+i*32,146,216+i*36,282],null,'#fff2cc44',2.2);
+   shine(c,180,174,52,20,.45,-.2);
+  }else{
+   // Circular/oval halved fruits (passion, mangosteen, avocado, pitaya, fig, pomegranate)
+   shadow(c,16,15,5,'rgba(44,18,22,.46)');
+   oval(c,216,216,146,142,radial(c,186,184,164,c3,c2,'#1e0d18'));clearSh(c);
+   oval(c,216,216,128,124,radial(c,192,192,138,c0,c1,c2));
+   if(d==='passion-seeds'){
+    for(let i=0;i<34;i++){let a=range(0,TAU),rr=sqrt(rand())*98;oval(c,216+cos(a)*rr,216+sin(a)*rr,8.5,6.5,'#29160a','#ffca47',1.4,range(0,TAU))}
+   }else if(d==='mangosteen'){
+    oval(c,216,216,112,108,radial(c,196,196,118,'#6e1836','#38081a'));
+    ring(c,216,216,44,6,(x,y,a)=>ball(c,x,y,38,32,['#ffffff','#f4f1ea','#d4ccdc'],.48,a));
+   }else if(d==='avocado-pit'){
+    oval(c,216,216,128,144,radial(c,192,190,148,'#ecffad','#a4cf44','#567d20'));
+    ball(c,216,246,56,60,['#d9a074','#7a3f1a','#2e1206'],.58);
+   }else if(d==='pitaya-seeds'){
+    oval(c,216,216,118,114,radial(c,196,192,126,'#fffcff','#f2ecf5','#e0d6e6'));
+    for(let i=0;i<84;i++){let a=range(0,TAU),rr=sqrt(rand())*102;oval(c,216+cos(a)*rr,216+sin(a)*rr,2.6,4.2,'#1e1624',null,0,range(0,TAU))}
+   }else if(d==='fig-honey'){
+    for(let i=0;i<24;i++){let a=TAU*i/24;shape(c,[216,216,216+cos(a)*106,216+sin(a)*102],null,'#ffdf9e44',2)}
+    dust(c,216,216,96,65,['#ffcb69','#a81c36','#fff4d6'],2.5);
+    oval(c,206,238,24,18,'#ffbc3b88');
+   }else if(d==='pomegranate'){
+    for(let i=0;i<56;i++){let a=range(0,TAU),rr=sqrt(rand())*104;oval(c,216+cos(a)*rr,216+sin(a)*rr,12,10,radial(c,212+cos(a)*rr,212+sin(a)*rr,14,'#ff8c9e','#d9142c','#6e0612'));oval(c,213+cos(a)*rr,213+sin(a)*rr,3,2,'#ffffffaa')}
+   }
+  }
+  break;
+ }
+ case 'dinoEgg':{
+  shadow(c,16,16,5,'rgba(32,48,42,.42)');
+  let egg=[216,86,'C',128,86,98,176,104,264,'C',110,334,158,362,216,362,'C',274,362,322,334,328,264,'C',334,176,304,86,216,86,'Z'];
+  shape(c,egg,radial(c,180,152,210,c0,c1,c2));clearSh(c);
+  c.save();path(c,egg);c.clip();
+  for(let i=0;i<16;i++)oval(c,range(116,316),range(112,338),range(8,22),range(6,16),c3+'66',null,0,range(0,TAU));
+  // Jagged dark gap peeking baby dino eyes
+  let crack=[104,218,148,196,178,226,216,192,254,228,286,196,332,220,332,248,286,226,254,256,216,222,178,254,148,226,104,244,'Z'];
+  shape(c,crack,'#1c382e');
+  ball(c,188,224,14,14,['#ffef9e','#e0a81c','#2e2408'],.8);
+  ball(c,244,224,14,14,['#ffef9e','#e0a81c','#2e2408'],.8);
+  oval(c,188,224,5,10,'#0e1714');oval(c,244,224,5,10,'#0e1714');
+  shine(c,168,148,38,18,.48,-.45);
+  c.restore();
+  break;
+ }
+ case 'ribbonBow':{
+  if(d==='butterfly'){
+   oval(c,216,216,168,148,radial(c,216,216,168,c0+'48',c3+'30','#00000000'));
+   for(let sgn of [-1,1])local(c,216,216,0,()=>{
+    c.scale(sgn,1);
+    let up=[-6,-16,'C',-44,-138,-178,-126,-156,-12,'C',-144,44,-72,38,-6,0,'Z'];
+    let lo=[-6,8,'C',-62,18,-132,76,-106,132,'C',-76,162,-26,108,-6,38,'Z'];
+    shape(c,up,radial(c,-86,-66,130,c0,c1,c2),'#e8ffffaa',2);
+    shape(c,lo,radial(c,-64,82,92,c3,c1,c2),'#ffe0ffaa',1.8);
+    extraSparkle(c,-96,-54,9,'#ffffffea');extraSparkle(c,-72,72,7,'#ffffffdd');
+   });
+   oval(c,216,216,10,56,'#211438','#8ef7ff',1.5);
+  }else if(d==='rose-heart'){
+   shadow(c,16,15,5,'rgba(84,22,46,.38)');
+   let ht=[216,138,'C',172,70,74,106,86,196,'C',98,274,174,316,216,356,'C',258,316,334,274,346,196,'C',358,106,260,70,216,138,'Z'];
+   shape(c,ht,radial(c,178,162,198,c0,c1,c2),'#ffffffcc',2.2);clearSh(c);
+   shape(c,[122,162,216,144,242,218,154,246,'Z'],'#ffffff36');
+   shine(c,152,158,36,16,.72,-.55);
+   extraSparkle(c,268,176,12,'#ffffffea');extraSparkle(c,184,278,8,'#ffffffdd');
+  }else{
+   // Plump sugar-glazed ribbon bow
+   for(let sgn of [-1,1])local(c,216,208,0,()=>{
+    c.scale(sgn,1);
+    shadow(c,12,12,4,'rgba(72,24,44,.36)');
+    shape(c,[18,22,86,152,52,166,10,54,'Z'],lin(c,10,22,86,166,c1,c2));
+    shape(c,[14,0,'C',78,-102,162,-68,154,10,'C',148,74,78,86,14,16,'Z'],radial(c,88,-18,104,c0,c1,c2));clearSh(c);
+    shine(c,86,-28,38,11,.68,-.25);
+   });
+   ball(c,216,208,34,34,[c0,c1,c3],.85);
+  }
+  break;
+ }
+ case 'crystalCluster':{
+  if(s.dark)oval(c,216,216,164,152,radial(c,216,216,164,c0+'4a',c1+'28','#00000000'));
+  const shards=[[-96,246,-132,128,-54,218,c2],[-52,258,-72,88,6,232,c1],[6,264,0,62,64,232,c0],[52,258,76,94,108,236,c1],[94,252,138,142,118,256,c3]];
+  for(let [x1,y1,tx,ty,x2,y2,col] of shards){
+   shadow(c,10,10,3,'rgba(18,16,42,.38)');
+   shape(c,[216+x1,y1,216+tx,ty,216+x2,y2,216+(x1+x2)/2,y2+68,'Z'],lin(c,216+tx,ty,216+x2,y2+68,'#ffffffea',col,c2),'#ffffffbb',1.4);clearSh(c);
+   shape(c,[216+tx,ty,216+x1*.6+x2*.4,y1-8,216+x1,y1,'Z'],'#ffffff48');
+  }
+  for(let i=0;i<10;i++)extraSparkle(c,range(118,314),range(96,288),range(4,12),'#ffffffea');
+  break;
+ }
+ case 'galaxyOrb':{
+  if(s.dark)oval(c,216,216,166,158,radial(c,216,216,166,c0+'58',c1+'34','#00000000'));
+  shadow(c,18,16,5,'rgba(14,14,38,.48)');
+  oval(c,216,216,144,142,radial(c,178,170,188,c0,c1,c2));clearSh(c);
+  c.save();oval(c,216,216,142,140);c.clip();
+  if(d==='nebula'){
+   oval(c,168,186,96,74,radial(c,168,186,96,c3+'bb','#00000000'));
+   for(let i=0;i<42;i++)oval(c,range(92,340),range(92,340),range(1.2,3.4),range(1.2,3.4),pick(['#ffffff','#a8ffff','#ffc2ec']));
+   for(let i=0;i<10;i++)extraSparkle(c,range(112,320),range(112,320),range(5,13),'#ffffffea');
+  }else if(d==='firefly'){
+   for(let i=0;i<14;i++){let fx=range(118,314),fy=range(118,314),fr=range(8,22);oval(c,fx,fy,fr,fr,radial(c,fx,fy,fr,'#fffab8ee','#ffcf3a66','#ffcf3a00'));oval(c,fx,fy,3,3,'#ffffff')}
+  }else if(d==='sakura-dome'){
+   for(let [sx,sy,sr,sa] of [[176,174,26,.3],[258,204,22,-.4],[198,266,24,.1],[252,262,18,.6],[154,238,17,-.2]])extraBlossom(c,sx,sy,sr,'#ff9ec4','#fff3a6',sa);
+   dust(c,216,216,118,48,['#ffe885','#ffffffdd'],3);
+  }else if(d==='amber-bee'){
+   for(let i=0;i<16;i++)oval(c,range(128,304),range(128,304),18,16,null,'#a6520633',2);
+   local(c,216,216,-.4,()=>{
+    oval(c,-18,-18,22,12,'#ffffff99',null,0,-.5);oval(c,18,-18,22,12,'#ffffff99',null,0,.5);
+    oval(c,0,0,28,18,'#ffcb29','#301604',2);
+    for(let x of [-10,0,10])shape(c,[x,-16,x,16],null,'#2b1404',5);
+   });
+  }
+  shine(c,168,148,58,26,.68,-.48);
+  c.restore();
+  oval(c,216,216,144,142,null,'#ffffff88',2);
+  break;
+ }
+ case 'cuteFace':default:{
+  const isDark=!!s.dark;
+  if(isDark)oval(c,216,216,162,154,radial(c,216,216,162,c0+'48',c1+'30','#00000000'));
+  if(d==='octopus'){
+   for(let [tx,dx,ph] of [[138,-36,.5],[168,-20,-.4],[198,-6,.3],[234,6,-.3],[264,20,.4],[294,36,-.5]]){
+    let p=[tx,236,'C',tx+dx*.5+sin(ph)*16,288,tx+dx-sin(ph)*16,326,tx+dx*.6,368];
+    shape(c,p,null,c1,16);shape(c,p,null,'#e8ffffaa',4);
+   }
+  }
+  if(d==='frog'){
+   shadow(c,14,14,4,'rgba(24,52,22,.38)');
+   oval(c,216,246,154,118,radial(c,192,224,160,'#7cc947','#3e8a26','#1c4a14'));clearSh(c);
+   ball(c,156,124,38,38,[c0,c1,c2],.4);ball(c,276,124,38,38,[c0,c1,c2],.4);
+  }
+  if(d==='bunny'){
+   for(let [ex,ea] of [[156,-.16],[276,.16]])local(c,ex,128,ea,()=>{ball(c,0,0,34,76,[c0,c1,c2],.3);oval(c,0,8,18,52,'#ffb8cb')});
+  }else if(d==='bear'||d==='hamster'||d==='gummy-bear'){
+   for(let ex of [132,300])ball(c,ex,132,42,40,[c0,c1,c2],d==='gummy-bear'?.75:.25);
+  }else if(d==='shiba'||d==='cat'||d==='unicorn'){
+   for(let [ex,sgn] of [[136,-1],[296,1]])local(c,ex,134,sgn*.18,()=>{
+    shape(c,[-36,24,0,-58,36,24,'Z'],lin(c,0,-58,0,24,c0,c1,c2),'#ffffff77',1.5);
+    shape(c,[-18,18,0,-32,18,18,'Z'],'#ffb6c8');
+   });
+   if(d==='unicorn')shape(c,[200,116,216,42,232,116,'Z'],lin(c,200,116,232,42,'#ffdf59','#fff9cc','#f5a623'));
+  }else if(d==='pig'){
+   for(let [ex,ea] of [[126,-.5],[306,.5]])local(c,ex,142,ea,()=>oval(c,0,0,36,26,radial(c,0,-8,38,c0,c1,c2)));
+  }else if(d==='seal'||d==='penguin'||d==='turtle'){
+   for(let sgn of [-1,1])oval(c,216+sgn*126,268,38,24,c2,null,0,sgn*.4);
+  }
+  if(d==='hedgehog'){
+   star(c,216,204,154,18,c3,c2);
+  }
+  if(d==='turtle'){
+   ball(c,216,226,132,124,[c0,c1,c2],.26);
+   shape(c,[172,188,260,188,284,228,260,268,172,268,148,228,'Z'],null,'#2f592244',4);
+  }else if(d==='gummy-bear'){
+   ball(c,216,246,118,108,[c0,c1,c2],.72);
+   ball(c,216,174,108,88,[c0,c1,c2],.85);
+   for(let fx of [146,286])ball(c,fx,328,34,26,[c0,c1,c2],.6);
+  }else{
+   ball(c,216,222,126,112,[c0,c1,c2],isDark?.55:.28);
+  }
+  if(d==='penguin'){
+   oval(c,216,242,92,82,'#fffdf9');oval(c,184,196,42,42,'#fffdf9');oval(c,248,196,42,42,'#fffdf9');
+   shape(c,[198,214,234,214,216,238,'Z'],'#ffb833');
+  }else if(d==='pig'){
+   oval(c,216,238,44,30,'#ff94ad','#d95b7a',2);oval(c,202,238,6,9,'#9c2f4a');oval(c,230,238,6,9,'#9c2f4a');
+  }else if(d==='shiba'||d==='bear'){
+   oval(c,216,242,56,42,'#fff9f0');oval(c,216,226,13,9,'#2b1d18');
+  }else{
+   shape(c,[206,226,'Q',216,236,226,226],null,'#3b242c',3);
+  }
+  // Glossy kawaii eyes & rosy cheeks
+  const ey=d==='frog'?124:d==='gummy-bear'?166:202;
+  const ex=d==='frog'?60:46;
+  for(let sgn of [-1,1]){
+   oval(c,216+sgn*ex,ey,11,12,'#1e1626');
+   oval(c,216+sgn*ex-3,ey-4,3.8,3.8,'#ffffff');
+   if(d!=='frog')oval(c,216+sgn*74,ey+24,18,10,'#ff94b477');
+  }
+  break;
+ }
+ }
+ return s.texture||10;
+}
+
+function locateExtraRegions(id){
+ const s=extraMeta[id];
+ if(!s||!zones)return;
+ const n=s.zoneCount||0;
+ if(s.zoneStyle==='pearls'){
+  const count=max(6,n||14);
+  zone(216,216,18);
+  const r1=min(6,count-1);
+  for(let i=0;i<r1;i++){let a=TAU*i/r1;zone(216+cos(a)*46,216+sin(a)*42,18)}
+  const r2=count-1-r1;
+  for(let i=0;i<r2;i++){let a=TAU*i/r2+.2;zone(216+cos(a)*86,216+sin(a)*78,18)}
+ }else if(s.zoneStyle==='cluster'){
+  if(s.decor==='twin-cherry'){zone(160,262,56);zone(272,262,56)}
+  else if(s.decor==='durian-lobes'){zone(156,222,58);zone(276,228,58);zone(216,178,58)}
+  else if(s.decor==='muscat-cluster'){for(let [gx,gy] of [[178,158],[254,158],[144,216],[216,216],[288,216],[180,276],[252,276],[216,326]])zone(gx,gy,40)}
+  else{
+   const count=max(2,n||6);
+   for(let i=0;i<min(6,count-1);i++){let a=TAU*i/min(6,count-1);zone(216+sin(a)*92,216-cos(a)*86,42)}
+   zone(216,216,44);
+  }
+ }else if(s.zoneStyle==='grid'){
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++)zone(126+i*60,126+j*60,26);
+ }else if(s.zoneStyle==='ice'){
+  const pts=[[102,294],[152,338],[226,348],[296,326],[334,256],[324,174]];
+  for(let [ix,iy] of pts){zone(ix,iy,26,24);if(zones.length)zones[zones.length-1].kind='ice'}
+  zone(216,214,68,62);
+ }else if(s.zoneStyle==='center'){
+  zone(216,218,72,66);
+ }
+}
+
+function drawExtraInterior(id){
+ const s=extraMeta[id];
+ const a=layer(1),c=a.c;
+ const pal=(s&&s.innerColors)||['#fff4db','#f1d6ad','#9f744a'];
+ c.fillStyle=radial(c,184,154,230,...pal);c.fillRect(0,0,S,S);
+ if(s){
+  for(let i=0;i<6;i++)shape(c,[74,116+i*40,'Q',216,148+i*34,358,108+i*42],null,i%2?'#ffffff44':'#00000018',12);
+  if(s.sparkles){
+   dust(c,216,216,158,160,['#7ef6ff','#ff9ed8','#e3c4ff','#fff8bd'],3.4);
+   for(let i=0;i<22;i++)extraSparkle(c,range(88,344),range(96,336),range(5,14),pick(['#ffffffea','#a8ffffdd','#ffc8ebdd']));
+  }else if(s.zoneStyle==='pearls'||s.mode==='ramune'){
+   for(let i=0;i<72;i++){let bx=range(64,368),by=range(64,368),br=range(2,8);oval(c,bx,by,br,br,'#ffffff3a','#ffffff99',.8)}
+  }else{
+   dust(c,216,216,156,180,[pal[0],pal[2],'#ffffff88'],2.6);
+  }
+ }
+ roughen(a,s&&s.sparkles?7:18,.75);
+ const d=c.getImageData(0,0,S,S).data;
+ if(a.el.dispose)a.el.dispose();
+ return d;
+}
+
+// Extra catalog 1: bakery (42..55) & drinks (56..69) — 28 distinct squishies.
+registerExtraItems([
+ // ==================== bakery · 甜品烘焙 (42..55) ====================
+ {
+  id: 42,
+  series: 'bakery',
+  name: '焦糖布丁',
+  bagTitle: '焦糖布丁',
+  bagSubtitle: 'CARAMEL PUDDING',
+  bagStamp: '流心',
+  tag: '爆浆',
+  prompt: '轻按布丁顶，焦糖流出来了',
+  tip: '把焦糖和布丁揉在一起',
+  fill: 'c97319',
+  mode: 'egg',
+  hit: 'squish',
+  rub: 'cream',
+  delay: 165, radius: 52, memory: .44, flex: .88, flow: .95,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'pudding',
+  colors: ['#fff2be', '#f7cf62', '#d99824', '#6b320c'],
+  innerColors: ['#fff6d2', '#f7cb5e', '#b35c12'],
+  decor: 'caramel-drip',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 10
+ },
+ {
+  id: 43,
+  series: 'bakery',
+  name: '草莓奶油大福',
+  bagTitle: '草莓大福',
+  bagSubtitle: 'BERRY DAIFUKU',
+  bagStamp: '奶糯',
+  tag: '奶糯',
+  prompt: '软糯冰皮裹着整颗草莓',
+  tip: '捏扁糯米皮，看奶芯慢慢鼓回',
+  fill: 'f7cfd8',
+  mode: 'milk',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 145, radius: 58, memory: .56, flex: 1.06, flow: .28,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'daifuku',
+  colors: ['#fff9fb', '#fce8ee', '#e6c5cf', '#e03e52'],
+  innerColors: ['#fff7fa', '#f9a8b8', '#c8233c'],
+  decor: 'strawberry-heart',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 44,
+  series: 'bakery',
+  name: '抹茶熔岩蛋糕',
+  bagTitle: '抹茶熔岩',
+  bagSubtitle: 'MATCHA LAVA CAKE',
+  bagStamp: '流心',
+  tag: '爆浆',
+  prompt: '戳破微脆外皮，抹茶爆涌',
+  tip: '推开温热蛋糕壳，揉匀抹茶心',
+  fill: '4a7538',
+  mode: 'egg',
+  hit: 'crumb',
+  rub: 'cream',
+  delay: 168, radius: 50, memory: .40, flex: .64, flow: 1.08,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'lavacake',
+  colors: ['#8ab063', '#527d3b', '#2b471d', '#dce8b5'],
+  innerColors: ['#b7df73', '#6da33a', '#355c1c'],
+  decor: 'matcha-lava',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ },
+ {
+  id: 45,
+  series: 'bakery',
+  name: '提拉米苏砖',
+  bagTitle: '提拉米苏',
+  bagSubtitle: 'TIRAMISU BRICK',
+  bagStamp: '醇厚',
+  tag: '奶糯',
+  prompt: '厚厚可可粉裹着咖啡奶酪',
+  tip: '压碎可可表层，把马斯卡彭推开',
+  fill: '4f2d1b',
+  mode: 'bar',
+  hit: 'crumb',
+  rub: 'cream',
+  delay: 158, radius: 48, memory: .48, flex: .58, flow: .52,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'layeredBrick',
+  colors: ['#8f5e3e', '#593420', '#2e180c', '#f5e6cf'],
+  innerColors: ['#fff4e0', '#d8b48e', '#4b2a17'],
+  decor: 'cocoa-dust',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 16
+ },
+ {
+  id: 46,
+  series: 'bakery',
+  name: '爆浆泡芙',
+  bagTitle: '爆浆泡芙',
+  bagSubtitle: 'CREAM PUFF',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '轻捏酥松泡芙，挤出香草奶酱',
+  tip: '沿糖霜壳按下去，奶油四处溢',
+  fill: 'e8b468',
+  mode: 'soup',
+  hit: 'puff',
+  rub: 'cream',
+  delay: 152, radius: 54, memory: .36, flex: .82, flow: .96,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'daifuku',
+  colors: ['#fff2d1', '#e6ad5e', '#a86b24', '#fffcf5'],
+  innerColors: ['#fffdf0', '#fce6a2', '#d4a348'],
+  decor: 'powder-sugar',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 12
+ },
+ {
+  id: 47,
+  series: 'bakery',
+  name: '彩虹马卡龙',
+  bagTitle: '彩虹马卡龙',
+  bagSubtitle: 'RAINBOW MACARON',
+  bagStamp: '纯脆',
+  tag: '纯脆',
+  prompt: '咔嚓捏碎蛋白杏仁脆裙边',
+  tip: '听裙边细碎声，再揉软夹心',
+  fill: 'f49ac1',
+  mode: 'icing',
+  hit: 'snap',
+  rub: 'cream',
+  delay: 150, radius: 44, memory: .34, flex: .56, flow: .28,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'macaron',
+  colors: ['#ffe3f1', '#f58db9', '#c25486', '#7ee0c6'],
+  innerColors: ['#fff8d6', '#ffd0e3', '#a6f0df'],
+  decor: 'rainbow-shells',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 9
+ },
+ {
+  id: 48,
+  series: 'bakery',
+  name: '肉桂糖卷',
+  bagTitle: '肉桂糖卷',
+  bagSubtitle: 'CINNAMON ROLL',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '沿糖霜螺旋撕开热呼呼面包',
+  tip: '顺着肉桂纹路拉，糖霜会拉丝',
+  fill: 'b86b35',
+  mode: 'spiral',
+  hit: 'bread',
+  rub: 'stretch',
+  delay: 175, radius: 48, memory: .38, flex: .78, flow: .30,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'swirlRoll',
+  colors: ['#f2c28b', '#b86c33', '#6b3614', '#fffaf0'],
+  innerColors: ['#fff7e8', '#d48d4e', '#783c16'],
+  decor: 'icing-drizzle',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 14
+ },
+ {
+  id: 49,
+  series: 'bakery',
+  name: '舒芙蕾松饼',
+  bagTitle: '舒芙蕾',
+  bagSubtitle: 'SOUFFLE PANCAKE',
+  bagStamp: '云朵',
+  tag: '奶糯',
+  prompt: '厚叠空气感松饼淋满枫糖',
+  tip: '按扁蓬松松饼山，看它慢慢回弹',
+  fill: 'f5cc78',
+  mode: 'bun',
+  hit: 'puff',
+  rub: 'bread',
+  delay: 185, radius: 64, memory: .28, flex: 1.05, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'pancakeStack',
+  colors: ['#fff4d4', '#f2c46b', '#b87624', '#c96f16'],
+  innerColors: ['#fffbe6', '#fae09e', '#d69738'],
+  decor: 'butter-maple',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ {
+  id: 50,
+  series: 'bakery',
+  name: '芝士巴斯克',
+  bagTitle: '巴斯克',
+  bagSubtitle: 'BASQUE CHEESECAKE',
+  bagStamp: '流心',
+  tag: '爆浆',
+  prompt: '焦褐微苦表皮下藏着半熟芝士',
+  tip: '破开焦皮，把绵密芝士泥抹开',
+  fill: 'c7822e',
+  mode: 'taro',
+  hit: 'crust',
+  rub: 'cream',
+  delay: 162, radius: 52, memory: .54, flex: .86, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cheesecakeWedge',
+  colors: ['#f7d996', '#d99838', '#612d0d', '#fff3c9'],
+  innerColors: ['#fff7dc', '#f7d883', '#b87421'],
+  decor: 'burnt-top',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 13
+ },
+ {
+  id: 51,
+  series: 'bakery',
+  name: '巧克力可颂',
+  bagTitle: '巧克力可颂',
+  bagSubtitle: 'CHOCO CROISSANT',
+  bagStamp: '脆皮',
+  tag: '脆皮',
+  prompt: '层层黄油起酥配脆杏仁碎',
+  tip: '搓开千层酥皮，听咔嚓掉渣声',
+  fill: '9c5324',
+  mode: 'lotus',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 158, radius: 48, memory: .20, flex: .46, flow: 0,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'croissant',
+  colors: ['#f5c27a', '#b56a28', '#52250e', '#3d1c0c'],
+  innerColors: ['#f7dcab', '#c4833d', '#3e1e0f'],
+  decor: 'choco-almond',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 20
+ },
+ {
+  id: 52,
+  series: 'bakery',
+  name: '蓝莓芝士塔',
+  bagTitle: '蓝莓芝士塔',
+  bagSubtitle: 'BLUEBERRY TART',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '酥香塔底堆满爆汁蓝莓果粒',
+  tip: '压破蓝莓果粒，拌进奶油芝士',
+  fill: '6e499c',
+  mode: 'curd',
+  hit: 'fruit',
+  rub: 'juice',
+  delay: 164, radius: 46, memory: .44, flex: .72, flow: .78,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'tartBowl',
+  colors: ['#d7c2f5', '#6b479e', '#331d54', '#f2cf94'],
+  innerColors: ['#f7e8ff', '#9c63c9', '#4a1f73'],
+  decor: 'blueberry-top',
+  zoneStyle: 'cluster',
+  zoneCount: 6,
+  texture: 11
+ },
+ {
+  id: 53,
+  series: 'bakery',
+  name: '草莓千层酥',
+  bagTitle: '草莓拿破仑',
+  bagSubtitle: 'BERRY NAPOLEON',
+  bagStamp: '纯脆',
+  tag: '纯脆',
+  prompt: '三层焦糖酥片夹着草莓卡仕达',
+  tip: '从上压碎拿破仑，碎屑混奶油',
+  fill: 'e86b7e',
+  mode: 'palm',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 155, radius: 46, memory: .22, flex: .50, flow: .12,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'layeredBrick',
+  colors: ['#ffe3c2', '#d48d44', '#7a3f12', '#e63e58'],
+  innerColors: ['#fff5e6', '#f7b2be', '#c9344c'],
+  decor: 'napoleon',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 19
+ },
+ {
+  id: 54,
+  series: 'bakery',
+  name: '焦糖烤布蕾',
+  bagTitle: '焦糖烤布蕾',
+  bagSubtitle: 'CREME BRULEE',
+  bagStamp: '糖衣',
+  tag: '糖衣',
+  prompt: '敲碎喷枪炙烤的琉璃焦糖脆盖',
+  tip: '沿着裂纹按开脆糖，挖出嫩滑蛋奶',
+  fill: 'd47a1c',
+  mode: 'egg',
+  hit: 'snap',
+  rub: 'cream',
+  delay: 150, radius: 48, memory: .34, flex: .52, flow: .92,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'tartBowl',
+  colors: ['#ffe89e', '#d67818', '#6b2a08', '#fff8e3'],
+  innerColors: ['#fff8de', '#f7d87c', '#ba6614'],
+  decor: 'torched-sugar',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 14
+ },
+ {
+  id: 55,
+  series: 'bakery',
+  name: '核桃布朗尼',
+  bagTitle: '核桃布朗尼',
+  bagSubtitle: 'WALNUT BROWNIE',
+  bagStamp: '脆皮',
+  tag: '脆皮',
+  prompt: '裂纹黑巧表皮嵌着酥脆核桃仁',
+  tip: '压碎每块脆核桃，揉散浓巧泥',
+  fill: '3b2014',
+  mode: 'bar',
+  hit: 'nut',
+  rub: 'crumb',
+  delay: 162, radius: 46, memory: .46, flex: .42, flow: .24,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'layeredBrick',
+  colors: ['#7d4e34', '#422315', '#1f0e07', '#c9935b'],
+  innerColors: ['#6e3f27', '#3b1c0e', '#1a0b05'],
+  decor: 'walnuts',
+  zoneStyle: 'cluster',
+  zoneCount: 6,
+  texture: 21
+ },
+
+ // ==================== drinks · 茶饮冰品 (56..69) ====================
+ {
+  id: 56,
+  series: 'drinks',
+  name: '杨枝甘露',
+  bagTitle: '杨枝甘露',
+  bagSubtitle: 'MANGO SAGO',
+  bagStamp: '爆珠',
+  tag: '爆珠',
+  prompt: '金黄芒果泥里藏满西米和柚粒',
+  tip: '一颗颗按爆西米和粉红西柚粒',
+  fill: 'f7b529',
+  mode: 'tea',
+  hit: 'pop',
+  rub: 'juice',
+  delay: 118, radius: 24, memory: .32, flex: .74, flow: .86,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'tartBowl',
+  colors: ['#fff2b8', '#f7b928', '#c9780a', '#f26d5b'],
+  innerColors: ['#fff6cc', '#ffca3a', '#e87e15'],
+  decor: 'mango-sago',
+  zoneStyle: 'pearls',
+  zoneCount: 16,
+  texture: 9
+ },
+ {
+  id: 57,
+  series: 'drinks',
+  name: '抹茶星冰乐',
+  bagTitle: '抹茶星冰乐',
+  bagSubtitle: 'MATCHA FRAPPE',
+  bagStamp: '冰壳',
+  tag: '冰壳',
+  prompt: '奶油雪顶拌进沙沙碎冰抹茶',
+  tip: '揉碎杯里的抹茶冰沙和奶霜',
+  fill: '689e4b',
+  mode: 'curd',
+  hit: 'ice',
+  rub: 'cream',
+  delay: 158, radius: 50, memory: .44, flex: .78, flow: .72,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cupDrink',
+  colors: ['#c9e3a8', '#68a348', '#2d571b', '#fffdf7'],
+  innerColors: ['#e3f5c9', '#82bf56', '#3a6b22'],
+  decor: 'whip-frappe',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 12
+ },
+ {
+  id: 58,
+  series: 'drinks',
+  name: '草莓波波冰',
+  bagTitle: '草莓波波冰',
+  bagSubtitle: 'BERRY BOBA ICE',
+  bagStamp: '爆珠',
+  tag: '爆珠',
+  prompt: '红宝石脆波波沉在粉嫩冰沙底',
+  tip: '隔着杯袋逐颗按爆草莓波波',
+  fill: 'eb5c7e',
+  mode: 'boba',
+  hit: 'pop',
+  rub: 'tea',
+  delay: 125, radius: 22, memory: .24, flex: .62, flow: .76,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cupDrink',
+  colors: ['#ffd6e0', '#eb5e80', '#a62648', '#fff5f7'],
+  innerColors: ['#ffe3eb', '#f57395', '#ba2c52'],
+  decor: 'ruby-boba',
+  zoneStyle: 'pearls',
+  zoneCount: 18,
+  texture: 10
+ },
+ {
+  id: 59,
+  series: 'drinks',
+  name: '冰美式咖啡',
+  bagTitle: '冰美式',
+  bagSubtitle: 'ICED AMERICANO',
+  bagStamp: '冰壳',
+  tag: '冰壳',
+  prompt: '透亮琥珀咖啡里撞响方冰块',
+  tip: '一块块捏碎冰块，听清脆碰撞声',
+  fill: '3b2112',
+  mode: 'melon',
+  hit: 'ice',
+  rub: 'tea',
+  delay: 148, radius: 48, memory: .28, flex: .64, flow: .98,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'cupDrink',
+  colors: ['#a86d3d', '#4a2511', '#1a0b04', '#dff4ff'],
+  innerColors: ['#8c542b', '#421f0c', '#1c0c04'],
+  decor: 'iced-coffee',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 8
+ },
+ {
+  id: 60,
+  series: 'drinks',
+  name: '生椰拿铁',
+  bagTitle: '生椰拿铁',
+  bagSubtitle: 'COCONUT LATTE',
+  bagStamp: '冰壳',
+  tag: '冰壳',
+  prompt: '丝滑厚椰乳挂出浓缩大理石纹',
+  tip: '揉匀黑白分层，把冰块挤碎',
+  fill: 'c79f79',
+  mode: 'curd',
+  hit: 'ice',
+  rub: 'milk',
+  delay: 155, radius: 52, memory: .48, flex: .82, flow: .86,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cupDrink',
+  colors: ['#fffbf2', '#d4b08c', '#5e351c', '#d8effa'],
+  innerColors: ['#fffcf5', '#c29368', '#522c16'],
+  decor: 'coconut-swirl',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 9
+ },
+ {
+  id: 61,
+  series: 'drinks',
+  name: '青提冰沙',
+  bagTitle: '青提冰沙',
+  bagSubtitle: 'MUSCAT SLUSH',
+  bagStamp: '冰壳',
+  tag: '冰壳',
+  prompt: '清冽翠绿冰沙里裹着脆嫩果肉',
+  tip: '咔嚓捏破青提冰粒，汁水清甜',
+  fill: '8fd158',
+  mode: 'melon',
+  hit: 'ice',
+  rub: 'juice',
+  delay: 152, radius: 46, memory: .26, flex: .68, flow: 1.04,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cupDrink',
+  colors: ['#ecffd1', '#91cf55', '#3e7319', '#c2f7ff'],
+  innerColors: ['#f3ffe0', '#a9e368', '#4d8720'],
+  decor: 'green-grape',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 11
+ },
+ {
+  id: 62,
+  series: 'drinks',
+  name: '乌龙蜜桃茶',
+  bagTitle: '蜜桃乌龙',
+  bagSubtitle: 'PEACH OOLONG',
+  bagStamp: '爆珠',
+  tag: '爆珠',
+  prompt: '琥珀茶冻浮着满杯水蜜桃果冻珠',
+  tip: '找准每一颗桃味脆波波按爆它',
+  fill: 'f29e74',
+  mode: 'tea',
+  hit: 'pop',
+  rub: 'tea',
+  delay: 116, radius: 24, memory: .26, flex: .72, flow: .88,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cupDrink',
+  colors: ['#ffe8d9', '#f2956b', '#b34b2b', '#ffcbd6'],
+  innerColors: ['#fff0e6', '#ffa985', '#c95c38'],
+  decor: 'peach-tea',
+  zoneStyle: 'pearls',
+  zoneCount: 15,
+  texture: 9
+ },
+ {
+  id: 63,
+  series: 'drinks',
+  name: '草莓雪顶冰',
+  bagTitle: '草莓雪顶',
+  bagSubtitle: 'BERRY SNOW CUP',
+  bagStamp: '冰壳',
+  tag: '冰壳',
+  prompt: '云朵海盐奶盖铺满冰爽草莓碎',
+  tip: '破开表层薄冰壳，奶盖与果泥交融',
+  fill: 'f06e8a',
+  mode: 'snow',
+  hit: 'ice',
+  rub: 'cream',
+  delay: 170, radius: 56, memory: .30, flex: .76, flow: 1.15,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cupDrink',
+  colors: ['#fff7fa', '#f2728e', '#b52847', '#ffffff'],
+  innerColors: ['#fff9fb', '#ff99b0', '#cc3556'],
+  decor: 'snow-berry',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 10
+ },
+ {
+  id: 64,
+  series: 'drinks',
+  name: '芋泥波波杯',
+  bagTitle: '芋泥波波',
+  bagSubtitle: 'TARO BOBA CUP',
+  bagStamp: '爆珠',
+  tag: '爆珠',
+  prompt: '绵密挂壁紫芋泥埋着黑糖珍珠',
+  tip: '先一颗颗爆珍珠，再揉厚芋泥',
+  fill: '9d74b8',
+  mode: 'boba',
+  hit: 'pearl',
+  rub: 'stretch',
+  delay: 132, radius: 22, memory: .36, flex: .78, flow: .62,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cupDrink',
+  colors: ['#e9d6f5', '#9c73ba', '#50306e', '#381e12'],
+  innerColors: ['#f3e8fa', '#b38ad1', '#5a3678'],
+  decor: 'taro-boba',
+  zoneStyle: 'pearls',
+  zoneCount: 16,
+  texture: 12
+ },
+ {
+  id: 65,
+  series: 'drinks',
+  name: '柠檬气泡水',
+  bagTitle: '柠檬气泡水',
+  bagSubtitle: 'LEMON FIZZ SODA',
+  bagStamp: '碳酸',
+  tag: '碳酸',
+  prompt: '玻璃弹珠撞响满袋金黄柠檬气泡',
+  tip: '甩动弹珠听清脆声，气泡滋滋响',
+  fill: 'f5df53',
+  mode: 'ramune',
+  hit: 'ice',
+  rub: 'fizz',
+  delay: 146, radius: 56, memory: .24, flex: .80, flow: 1.24,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: true, sparkles: true,
+  shape: 'fizzyPouch',
+  colors: ['#ffffdb', '#f5e24e', '#c9a614', '#e3fbff'],
+  innerColors: ['#ffffe8', '#fae969', '#d4b41e'],
+  decor: 'lemon-fizz',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 7
+ },
+ {
+  id: 66,
+  series: 'drinks',
+  name: '紫薯厚乳',
+  bagTitle: '紫薯厚乳',
+  bagSubtitle: 'PURPLE YAM MILK',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '浓紫薯泥螺旋融进冰鲜厚乳',
+  tip: '揉匀紫白漩涡，感受绵糯拉丝',
+  fill: '783b8c',
+  mode: 'taro',
+  hit: 'squish',
+  rub: 'stretch',
+  delay: 160, radius: 54, memory: .56, flex: .92, flow: .54,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'cupDrink',
+  colors: ['#eedcf5', '#87429c', '#451a57', '#fff8fb'],
+  innerColors: ['#f5e8fa', '#9f57b8', '#522266'],
+  decor: 'purple-swirl',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 11
+ },
+ {
+  id: 67,
+  series: 'drinks',
+  name: '芒果双皮奶',
+  bagTitle: '芒果双皮奶',
+  bagSubtitle: 'MANGO MILK CURD',
+  bagStamp: '奶糯',
+  tag: '奶糯',
+  prompt: '嫩滑双皮奶顶铺着金灿大芒果块',
+  tip: '轻压滑嫩奶皮，把果肉揉进奶冻',
+  fill: 'f7c64d',
+  mode: 'curd',
+  hit: 'milk',
+  rub: 'cream',
+  delay: 162, radius: 50, memory: .54, flex: .88, flow: .74,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'tartBowl',
+  colors: ['#fffbf0', '#f7c143', '#cf8611', '#ffdf78'],
+  innerColors: ['#fffdf5', '#ffe18f', '#f0a726'],
+  decor: 'mango-milk',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 8
+ },
+ {
+  id: 68,
+  series: 'drinks',
+  name: '樱花汽水',
+  bagTitle: '樱花汽水',
+  bagSubtitle: 'SAKURA FIZZ SODA',
+  bagStamp: '碳酸',
+  tag: '碳酸',
+  prompt: '落樱花瓣随碳酸气泡在袋中翻滚',
+  tip: '推开玻璃弹珠，听粉嫩气泡炸裂',
+  fill: 'f7b0ca',
+  mode: 'ramune',
+  hit: 'ice',
+  rub: 'fizz',
+  delay: 148, radius: 56, memory: .25, flex: .82, flow: 1.25,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: true, sparkles: true,
+  shape: 'fizzyPouch',
+  colors: ['#fff2f7', '#f7a8c6', '#c95d88', '#e6f9ff'],
+  innerColors: ['#fff5f9', '#f7b8d0', '#d16991'],
+  decor: 'sakura-fizz',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 6
+ },
+ {
+  id: 69,
+  series: 'drinks',
+  name: '复古绿豆沙',
+  bagTitle: '复古绿豆沙',
+  bagSubtitle: 'MUNG BEAN SLUSH',
+  bagStamp: '冰壳',
+  tag: '冰壳',
+  prompt: '童年塑料袋里的沙绵冰绿豆沙',
+  tip: '攥碎沙沙冰晶，推出绵密绿豆泥',
+  fill: '809c5a',
+  mode: 'snow',
+  hit: 'ice',
+  rub: 'crumb',
+  delay: 168, radius: 56, memory: .36, flex: .70, flow: .92,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'fizzyPouch',
+  colors: ['#dce8be', '#82a358', '#425e24', '#e8f5d5'],
+  innerColors: ['#e7f0ce', '#98b86b', '#50702b'],
+  decor: 'mung-slush',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 17
+ }
+]);
+
+// Extra catalog 2: 夜市小吃 (street, 70..83) & 鲜果冻脆 (fruits, 84..97) — 28 items
+registerExtraItems([
+  // --- 夜市小吃 (street, 70..83) ---
+  {
+    id: 70,
+    series: 'street',
+    name: '爆浆芝士热狗',
+    bagTitle: '芝士热狗',
+    bagSubtitle: 'CHEESE DOG',
+    bagStamp: '拉丝',
+    tag: '拉丝',
+    prompt: '咬破脆皮，拉出芝士',
+    tip: '双指慢慢拉长芝士丝',
+    fill: 'ffd45a',
+    mode: 'chicken',
+    hit: 'crust',
+    rub: 'stretch',
+    delay: 165,
+    radius: 52,
+    memory: .48,
+    flex: .82,
+    flow: .62,
+    noPouch: true,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'corndogStick',
+    colors: ['#ffdf85', '#d98a2b', '#87430a', '#d92f22'],
+    innerColors: ['#fff8cf', '#ffd954', '#d98d1a'],
+    decor: 'mustard-ketchup',
+    zoneStyle: 'none',
+    zoneCount: 0,
+    texture: 18
+  },
+  {
+    id: 71,
+    series: 'street',
+    name: '脆皮章鱼小丸子',
+    bagTitle: '章鱼丸子',
+    bagSubtitle: 'TAKOYAKI',
+    bagStamp: '爆浆',
+    tag: '爆浆',
+    prompt: '戳开一颗焦香小丸子',
+    tip: '把照烧酱和蛋黄酱揉匀',
+    fill: 'f5b963',
+    mode: 'cornrib',
+    hit: 'crust',
+    rub: 'cream',
+    delay: 168,
+    radius: 46,
+    memory: .42,
+    flex: .74,
+    flow: .78,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'ballCluster',
+    colors: ['#f6ca7c', '#c87c32', '#6e3410', '#4f7a38'],
+    innerColors: ['#fff4d8', '#f5be63', '#b85f24'],
+    decor: 'takoyaki',
+    zoneStyle: 'cluster',
+    zoneCount: 6,
+    texture: 16
+  },
+  {
+    id: 72,
+    series: 'street',
+    name: '爆汁灌汤包',
+    bagTitle: '灌汤包',
+    bagSubtitle: 'SOUP DUMPLING',
+    bagStamp: '爆汁',
+    tag: '爆浆',
+    prompt: '轻捏褶顶，滚烫肉汁涌出',
+    tip: '顺着薄皮推开浓香汤汁',
+    fill: 'ffba52',
+    mode: 'soup',
+    hit: 'puff',
+    rub: 'juice',
+    delay: 158,
+    radius: 56,
+    memory: .54,
+    flex: .94,
+    flow: 1.08,
+    noPouch: true,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'dumpling',
+    colors: ['#fffaf0', '#efe2ca', '#bda47d', '#c97228'],
+    innerColors: ['#fff5d6', '#ffbd54', '#a84d14'],
+    decor: 'soup-pleat',
+    zoneStyle: 'center',
+    zoneCount: 1,
+    texture: 9
+  },
+  {
+    id: 73,
+    series: 'street',
+    name: '脆皮烤肠',
+    bagTitle: '脆皮烤肠',
+    bagSubtitle: 'GRILLED SAUSAGE',
+    bagStamp: '脆皮',
+    tag: '脆皮',
+    prompt: '按裂花刀脆肠衣',
+    tip: '沿着焦痕挤出弹嫩肉汁',
+    fill: 'e85b35',
+    mode: 'chicken',
+    hit: 'crust',
+    rub: 'squish',
+    delay: 172,
+    radius: 49,
+    memory: .34,
+    flex: .68,
+    flow: .66,
+    noPouch: true,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'corndogStick',
+    colors: ['#f79a72', '#c83e26', '#69180d', '#ffd478'],
+    innerColors: ['#ffdfd0', '#e36446', '#912416'],
+    decor: 'scored-sausage',
+    zoneStyle: 'none',
+    zoneCount: 0,
+    texture: 15
+  },
+  {
+    id: 74,
+    series: 'street',
+    name: '椒盐脆薯条',
+    bagTitle: '脆薯条',
+    bagSubtitle: 'CRISPY FRIES',
+    bagStamp: '纯脆',
+    tag: '纯脆',
+    prompt: '把整把薯条咔嚓捏碎',
+    tip: '蘸满番茄酱来回揉搓',
+    fill: 'f7c64a',
+    mode: 'cornrib',
+    hit: 'flake',
+    rub: 'crumb',
+    delay: 150,
+    radius: 45,
+    memory: .22,
+    flex: .44,
+    flow: .28,
+    noPouch: true,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'friesBundle',
+    colors: ['#ffef9e', '#e8a82e', '#9c5c0c', '#cf2920'],
+    innerColors: ['#fff9dc', '#f5ce62', '#c97d1c'],
+    decor: 'ketchup-dip',
+    zoneStyle: 'none',
+    zoneCount: 0,
+    texture: 17
+  },
+  {
+    id: 75,
+    series: 'street',
+    name: '糖油粑粑',
+    bagTitle: '糖油粑粑',
+    bagSubtitle: 'GLAZED MOCHI',
+    bagStamp: '糖衣',
+    tag: '糖衣',
+    prompt: '压破焦脆糖衣，黏软拉丝',
+    tip: '一颗颗拌进琥珀红糖浆',
+    fill: 'd96f1e',
+    mode: 'potato',
+    hit: 'snap',
+    rub: 'honey',
+    delay: 176,
+    radius: 50,
+    memory: .58,
+    flex: .96,
+    flow: .52,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'ballCluster',
+    colors: ['#ffcb78', '#c95c16', '#5e1f04', '#fff0c4'],
+    innerColors: ['#fff5df', '#f2aa4e', '#9e3e0c'],
+    decor: 'sesame-glaze',
+    zoneStyle: 'cluster',
+    zoneCount: 5,
+    texture: 11
+  },
+  {
+    id: 76,
+    series: 'street',
+    name: '脆皮鸡蛋仔',
+    bagTitle: '鸡蛋仔',
+    bagSubtitle: 'EGG WAFFLE',
+    bagStamp: '脆皮',
+    tag: '脆皮',
+    prompt: '一颗颗按塌酥脆蛋格',
+    tip: '顺着格子听咔嚓连响',
+    fill: 'f5bf4f',
+    mode: 'cornrib',
+    hit: 'flake',
+    rub: 'crumb',
+    delay: 152,
+    radius: 42,
+    memory: .24,
+    flex: .52,
+    flow: .22,
+    noPouch: true,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'bubbleWaffle',
+    colors: ['#ffe79e', '#e09934', '#854a0d', '#fff6d4'],
+    innerColors: ['#fff8db', '#f7c862', '#b86c1e'],
+    decor: 'egg-waffle',
+    zoneStyle: 'grid',
+    zoneCount: 16,
+    texture: 14
+  },
+  {
+    id: 77,
+    series: 'street',
+    name: '爆浆生煎包',
+    bagTitle: '生煎包',
+    bagSubtitle: 'SHENGJIAN BAO',
+    bagStamp: '脆底',
+    tag: '爆浆',
+    prompt: '按裂焦香脆底，溅出高汤',
+    tip: '把葱花芝麻揉进肉馅',
+    fill: 'f2a849',
+    mode: 'chicken',
+    hit: 'crust',
+    rub: 'juice',
+    delay: 168,
+    radius: 53,
+    memory: .41,
+    flex: .74,
+    flow: .92,
+    noPouch: true,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'dumpling',
+    colors: ['#fff7e2', '#e8b96a', '#8c5318', '#3c8a3e'],
+    innerColors: ['#fff1d1', '#f0a243', '#964212'],
+    decor: 'scallion-sesame',
+    zoneStyle: 'center',
+    zoneCount: 1,
+    texture: 16
+  },
+  {
+    id: 78,
+    series: 'street',
+    name: '麻辣小龙虾',
+    bagTitle: '小龙虾',
+    bagSubtitle: 'SPICY CRAWFISH',
+    bagStamp: '脆壳',
+    tag: '爆浆',
+    prompt: '咔嚓掰开虾壳，挤满虾黄',
+    tip: '把蒜蓉红油拌进虾膏',
+    fill: 'd93f16',
+    mode: 'crab',
+    hit: 'carapace',
+    rub: 'honey',
+    delay: 245,
+    radius: 49,
+    memory: .44,
+    flex: .56,
+    flow: .68,
+    noPouch: true,
+    unbaggable: false,
+    dark: false,
+    lightLabel: true,
+    marble: false,
+    sparkles: false,
+    shape: 'crayfish',
+    colors: ['#ff8b54', '#c92a14', '#5c0e06', '#ffda6b'],
+    innerColors: ['#ffe49e', '#f06e24', '#8f1e0a'],
+    decor: 'garlic-butter',
+    zoneStyle: 'center',
+    zoneCount: 1,
+    texture: 15
+  },
+  {
+    id: 79,
+    series: 'street',
+    name: '烤冷面卷',
+    bagTitle: '烤冷面',
+    bagSubtitle: 'GRILLED NOODLE',
+    bagStamp: '筋道',
+    tag: '拉丝',
+    prompt: '捏开甜辣蛋皮，拉长软卷',
+    tip: '双指把酸甜酱料抹匀',
+    fill: 'f09a38',
+    mode: 'taro',
+    hit: 'squish',
+    rub: 'stretch',
+    delay: 166,
+    radius: 54,
+    memory: .56,
+    flex: .92,
+    flow: .48,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'layeredBrick',
+    colors: ['#ffdd94', '#cf722b', '#692a0c', '#459138'],
+    innerColors: ['#fff2cf', '#f7b44f', '#ad4514'],
+    decor: 'sauce-wrap',
+    zoneStyle: 'none',
+    zoneCount: 0,
+    texture: 13
+  },
+  {
+    id: 80,
+    series: 'street',
+    name: '炸鲜奶脆块',
+    bagTitle: '炸鲜奶',
+    bagSubtitle: 'FRIED MILK',
+    bagStamp: '奶糯',
+    tag: '奶糯',
+    prompt: '敲碎金黄外皮，流出奶芯',
+    tip: '把奶冻揉成丝滑炼乳云',
+    fill: 'fff3d4',
+    mode: 'chicken',
+    hit: 'crust',
+    rub: 'milk',
+    delay: 158,
+    radius: 50,
+    memory: .52,
+    flex: .88,
+    flow: .76,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'layeredBrick',
+    colors: ['#ffeaad', '#e3a642', '#945a16', '#fffef7'],
+    innerColors: ['#ffffff', '#fff7e0', '#e3cca4'],
+    decor: 'milk-pillows',
+    zoneStyle: 'none',
+    zoneCount: 0,
+    texture: 16
+  },
+  {
+    id: 81,
+    series: 'street',
+    name: '芝士焗红薯',
+    bagTitle: '焗红薯',
+    bagSubtitle: 'CHEESE YAM',
+    bagStamp: '拉丝',
+    tag: '拉丝',
+    prompt: '掀开焦斑芝士，拉出长丝',
+    tip: '把烤蜜薯和融化芝士拌匀',
+    fill: 'f59a24',
+    mode: 'potato',
+    hit: 'peel',
+    rub: 'stretch',
+    delay: 182,
+    radius: 54,
+    memory: .49,
+    flex: .84,
+    flow: .64,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'tartBowl',
+    colors: ['#ffef9e', '#e38320', '#702d1c', '#f5c73d'],
+    innerColors: ['#fff5bd', '#ff9f2e', '#b84b10'],
+    decor: 'cheese-boat',
+    zoneStyle: 'center',
+    zoneCount: 1,
+    texture: 14
+  },
+  {
+    id: 82,
+    series: 'street',
+    name: '脆皮臭豆腐',
+    bagTitle: '臭豆腐',
+    bagSubtitle: 'CRISPY TOFU',
+    bagStamp: '爆汁',
+    tag: '爆浆',
+    prompt: '捅破黑脆外皮，爆出辣卤',
+    tip: '把蒜水辣椒油彻底揉开',
+    fill: 'd94814',
+    mode: 'chicken',
+    hit: 'crust',
+    rub: 'juice',
+    delay: 174,
+    radius: 49,
+    memory: .38,
+    flex: .66,
+    flow: 1.04,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: true,
+    marble: false,
+    sparkles: false,
+    shape: 'layeredBrick',
+    colors: ['#6b5a50', '#382c26', '#17110e', '#e8341c'],
+    innerColors: ['#fff2d6', '#e89b5a', '#b52810'],
+    decor: 'chili-tofu',
+    zoneStyle: 'none',
+    zoneCount: 0,
+    texture: 21
+  },
+  {
+    id: 83,
+    series: 'street',
+    name: '冰粉红糖碗',
+    bagTitle: '红糖冰粉',
+    bagSubtitle: 'ICE JELLY BOWL',
+    bagStamp: '冰爽',
+    tag: '爆珠',
+    prompt: '一颗颗戳爆冰凉小料',
+    tip: '把红糖冻揉出清凉脆响',
+    fill: 'd98532',
+    mode: 'boba',
+    hit: 'pop',
+    rub: 'tea',
+    delay: 138,
+    radius: 36,
+    memory: .22,
+    flex: .82,
+    flow: .88,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'tartBowl',
+    colors: ['#ffe8b8', '#c97832', '#5c280a', '#f26a6a'],
+    innerColors: ['#fff6de', '#e09a52', '#7d3a12'],
+    decor: 'bingfen',
+    zoneStyle: 'pearls',
+    zoneCount: 16,
+    texture: 7
+  },
+
+  // --- 鲜果冻脆 (fruits, 84..97) ---
+  {
+    id: 84,
+    series: 'fruits',
+    name: '爆汁阳光青提',
+    bagTitle: '阳光青提',
+    bagSubtitle: 'SHINE MUSCAT',
+    bagStamp: '爆珠',
+    tag: '爆珠',
+    prompt: '一颗颗捏爆脆皮青提',
+    tip: '双指连按听清脆爆汁声',
+    fill: 'b5e358',
+    mode: 'boba',
+    hit: 'pop',
+    rub: 'juice',
+    delay: 126,
+    radius: 38,
+    memory: .26,
+    flex: .72,
+    flow: 1.15,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'ballCluster',
+    colors: ['#e9ff9c', '#98d640', '#407818', '#ffffff'],
+    innerColors: ['#f8ffdc', '#c9f272', '#64a324'],
+    decor: 'muscat-cluster',
+    zoneStyle: 'cluster',
+    zoneCount: 7,
+    texture: 6
+  },
+  {
+    id: 85,
+    series: 'fruits',
+    name: '冻脆草莓',
+    bagTitle: '冻脆草莓',
+    bagSubtitle: 'FROST BERRY',
+    bagStamp: '冰壳',
+    tag: '冰壳',
+    prompt: '敲碎冰壳，露出鲜红果心',
+    tip: '把冰碴和草莓果酱揉开',
+    fill: 'f03c4e',
+    mode: 'melon',
+    hit: 'ice',
+    rub: 'juice',
+    delay: 162,
+    radius: 48,
+    memory: .31,
+    flex: .62,
+    flow: 1.06,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: true,
+    shape: 'splitFruit',
+    colors: ['#ffb8be', '#e0283c', '#7a0a16', '#e6fbff'],
+    innerColors: ['#ffe6e8', '#f55866', '#a81424'],
+    decor: 'frost-berry',
+    zoneStyle: 'ice',
+    zoneCount: 6,
+    texture: 10
+  },
+  {
+    id: 86,
+    series: 'fruits',
+    name: '流心百香果',
+    bagTitle: '百香果',
+    bagSubtitle: 'PASSION FRUIT',
+    bagStamp: '爆浆',
+    tag: '爆浆',
+    prompt: '按破酸甜果囊，爆出脆籽',
+    tip: '沿紫红壳边挤满金黄果汁',
+    fill: 'f79e1c',
+    mode: 'berries',
+    hit: 'fruit',
+    rub: 'juice',
+    delay: 170,
+    radius: 47,
+    memory: .39,
+    flex: .71,
+    flow: 1.24,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: true,
+    marble: false,
+    sparkles: false,
+    shape: 'splitFruit',
+    colors: ['#a86888', '#522238', '#240b18', '#ffb82e'],
+    innerColors: ['#ffed8f', '#f79c18', '#9e4406'],
+    decor: 'passion-seeds',
+    zoneStyle: 'pearls',
+    zoneCount: 14,
+    texture: 12
+  },
+  {
+    id: 87,
+    series: 'fruits',
+    name: '冰壳荔枝',
+    bagTitle: '冰壳荔枝',
+    bagSubtitle: 'ICED LYCHEE',
+    bagStamp: '冰壳',
+    tag: '冰壳',
+    prompt: '剥裂霜白冰壳，汁水四溢',
+    tip: '一颗颗挤开冰镇白玉果肉',
+    fill: 'f2f7fc',
+    mode: 'melon',
+    hit: 'ice',
+    rub: 'juice',
+    delay: 156,
+    radius: 46,
+    memory: .30,
+    flex: .68,
+    flow: 1.12,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: true,
+    shape: 'ballCluster',
+    colors: ['#fff2f5', '#f0cfd8', '#a85266', '#d8f6ff'],
+    innerColors: ['#ffffff', '#eef6fc', '#b6cfe0'],
+    decor: 'lychee-peel',
+    zoneStyle: 'cluster',
+    zoneCount: 6,
+    texture: 12
+  },
+  {
+    id: 88,
+    series: 'fruits',
+    name: '爆浆山竹',
+    bagTitle: '爆浆山竹',
+    bagSubtitle: 'MANGOSTEEN',
+    bagStamp: '奶糯',
+    tag: '奶糯',
+    prompt: '扒开紫壳，逐瓣揉碎白肉',
+    tip: '把蒜瓣果肉压成清甜冰泥',
+    fill: 'faf5f7',
+    mode: 'citrus',
+    hit: 'peel',
+    rub: 'juice',
+    delay: 184,
+    radius: 48,
+    memory: .44,
+    flex: .78,
+    flow: 1.16,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: true,
+    marble: false,
+    sparkles: false,
+    shape: 'splitFruit',
+    colors: ['#85486e', '#451a36', '#1c0714', '#5c9134'],
+    innerColors: ['#ffffff', '#f5eef2', '#d1c2cb'],
+    decor: 'mangosteen',
+    zoneStyle: 'cluster',
+    zoneCount: 6,
+    texture: 13
+  },
+  {
+    id: 89,
+    series: 'fruits',
+    name: '软心牛油果',
+    bagTitle: '牛油果',
+    bagSubtitle: 'AVOCADO',
+    bagStamp: '奶糯',
+    tag: '奶糯',
+    prompt: '沿着果核推开绵密果泥',
+    tip: '双指把黄油绿泥抹平',
+    fill: '9ec94f',
+    mode: 'halves',
+    hit: 'fruit',
+    rub: 'cream',
+    delay: 196,
+    radius: 56,
+    memory: .62,
+    flex: .91,
+    flow: .84,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'splitFruit',
+    colors: ['#e2f299', '#88b33b', '#263d14', '#7a4520'],
+    innerColors: ['#f2f7b0', '#96c246', '#466920'],
+    decor: 'avocado-pit',
+    zoneStyle: 'center',
+    zoneCount: 1,
+    texture: 10
+  },
+  {
+    id: 90,
+    series: 'fruits',
+    name: '冰镇火龙果',
+    bagTitle: '火龙果',
+    bagSubtitle: 'DRAGON FRUIT',
+    bagStamp: '爆汁',
+    tag: '冰壳',
+    prompt: '按裂红心冰沙，揉开黑籽',
+    tip: '看玫红果浆沾满指尖',
+    fill: 'eb2e7a',
+    mode: 'melon',
+    hit: 'fruit',
+    rub: 'juice',
+    delay: 164,
+    radius: 50,
+    memory: .36,
+    flex: .66,
+    flow: 1.18,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'splitFruit',
+    colors: ['#ff6ca6', '#cf1e68', '#5c092c', '#98d145'],
+    innerColors: ['#ff8cb8', '#d91a66', '#690a32'],
+    decor: 'pitaya-seeds',
+    zoneStyle: 'pearls',
+    zoneCount: 16,
+    texture: 9
+  },
+  {
+    id: 91,
+    series: 'fruits',
+    name: '蜜糖无花果',
+    bagTitle: '无花果',
+    bagSubtitle: 'HONEY FIG',
+    bagStamp: '糖衣',
+    tag: '爆浆',
+    prompt: '轻捏软紫果皮，涌出蜜心',
+    tip: '慢慢拉开拉丝果酱丝',
+    fill: 'cf4a5c',
+    mode: 'peach',
+    hit: 'honey',
+    rub: 'juice',
+    delay: 205,
+    radius: 54,
+    memory: .55,
+    flex: .89,
+    flow: 1.05,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'splitFruit',
+    colors: ['#c4789c', '#6e284c', '#330e22', '#ffd175'],
+    innerColors: ['#ffe8b8', '#db4f5e', '#781d34'],
+    decor: 'fig-honey',
+    zoneStyle: 'center',
+    zoneCount: 1,
+    texture: 11
+  },
+  {
+    id: 92,
+    series: 'fruits',
+    name: '脆皮石榴',
+    bagTitle: '脆皮石榴',
+    bagSubtitle: 'POMEGRANATE',
+    bagStamp: '爆珠',
+    tag: '爆珠',
+    prompt: '把红宝石籽粒逐颗按爆',
+    tip: '换双指一起连环爆汁',
+    fill: 'd91c34',
+    mode: 'boba',
+    hit: 'pop',
+    rub: 'juice',
+    delay: 118,
+    radius: 34,
+    memory: .18,
+    flex: .52,
+    flow: 1.14,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: true,
+    marble: false,
+    sparkles: false,
+    shape: 'splitFruit',
+    colors: ['#d95462', '#7d1424', '#38060e', '#ff808e'],
+    innerColors: ['#ff9ea8', '#d1172f', '#6b0714'],
+    decor: 'pomegranate',
+    zoneStyle: 'pearls',
+    zoneCount: 18,
+    texture: 14
+  },
+  {
+    id: 93,
+    series: 'fruits',
+    name: '冰沙哈密瓜',
+    bagTitle: '哈密瓜',
+    bagSubtitle: 'CANTALOUPE',
+    bagStamp: '冰壳',
+    tag: '冰壳',
+    prompt: '先敲碎冰沙，再挤橙黄蜜瓜',
+    tip: '把冰屑揉进香甜瓜汁里',
+    fill: 'ffa042',
+    mode: 'melon',
+    hit: 'ice',
+    rub: 'juice',
+    delay: 168,
+    radius: 50,
+    memory: .29,
+    flex: .58,
+    flow: 1.12,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'splitFruit',
+    colors: ['#ffd9a3', '#f28c2c', '#7a8a48', '#d9f8ff'],
+    innerColors: ['#fff0c7', '#ffa64a', '#c95c14'],
+    decor: 'cantaloupe',
+    zoneStyle: 'ice',
+    zoneCount: 6,
+    texture: 11
+  },
+  {
+    id: 94,
+    series: 'fruits',
+    name: '黄金榴莲肉',
+    bagTitle: '榴莲肉',
+    bagSubtitle: 'GOLDEN DURIAN',
+    bagStamp: '奶糯',
+    tag: '奶糯',
+    prompt: '按扁肥厚果房，揉出金黄泥',
+    tip: '把绵密奶香推满整袋',
+    fill: 'ffd452',
+    mode: 'curd',
+    hit: 'squish',
+    rub: 'cream',
+    delay: 176,
+    radius: 53,
+    memory: .66,
+    flex: .94,
+    flow: .68,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: false,
+    shape: 'ballCluster',
+    colors: ['#fff6b8', '#f5c742', '#b37a10', '#d9a42e'],
+    innerColors: ['#fffce0', '#ffd85e', '#c48918'],
+    decor: 'durian-lobes',
+    zoneStyle: 'cluster',
+    zoneCount: 5,
+    texture: 8
+  },
+  {
+    id: 95,
+    series: 'fruits',
+    name: '爆汁车厘子',
+    bagTitle: '车厘子',
+    bagSubtitle: 'DARK CHERRY',
+    bagStamp: '爆汁',
+    tag: '爆珠',
+    prompt: '压破乌红脆皮，溅出浆汁',
+    tip: '顺着双果蒂一起揉爆',
+    fill: 'a81028',
+    mode: 'berries',
+    hit: 'fruit',
+    rub: 'juice',
+    delay: 186,
+    radius: 44,
+    memory: .37,
+    flex: .68,
+    flow: 1.09,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: true,
+    marble: false,
+    sparkles: false,
+    shape: 'ballCluster',
+    colors: ['#d43850', '#6e0a1c', '#2b0209', '#528a2e'],
+    innerColors: ['#ff8a9c', '#b0122c', '#4f0411'],
+    decor: 'twin-cherry',
+    zoneStyle: 'cluster',
+    zoneCount: 6,
+    texture: 5
+  },
+  {
+    id: 96,
+    series: 'fruits',
+    name: '糖霜杨梅',
+    bagTitle: '糖霜杨梅',
+    bagSubtitle: 'SUGAR BAYBERRY',
+    bagStamp: '糖衣',
+    tag: '糖衣',
+    prompt: '咬碎白糖霜，爆开酸甜梅汁',
+    tip: '把颗粒绒肉揉成冰梅酱',
+    fill: 'a8163a',
+    mode: 'berries',
+    hit: 'snap',
+    rub: 'juice',
+    delay: 168,
+    radius: 45,
+    memory: .34,
+    flex: .65,
+    flow: 1.08,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: true,
+    marble: false,
+    sparkles: false,
+    shape: 'ballCluster',
+    colors: ['#cf3e62', '#6e0c28', '#2c030f', '#fff4f7'],
+    innerColors: ['#ffa0b4', '#b81a42', '#59081d'],
+    decor: 'bayberry',
+    zoneStyle: 'cluster',
+    zoneCount: 6,
+    texture: 18
+  },
+  {
+    id: 97,
+    series: 'fruits',
+    name: '冰脆菠萝片',
+    bagTitle: '菠萝片',
+    bagSubtitle: 'ICED PINEAPPLE',
+    bagStamp: '冰壳',
+    tag: '冰壳',
+    prompt: '咔嚓震碎冰晶，飙出热带汁',
+    tip: '沿着金黄果圈揉碎冰壳',
+    fill: 'ffcf38',
+    mode: 'melon',
+    hit: 'ice',
+    rub: 'juice',
+    delay: 160,
+    radius: 48,
+    memory: .28,
+    flex: .57,
+    flow: 1.14,
+    noPouch: false,
+    unbaggable: false,
+    dark: false,
+    lightLabel: false,
+    marble: false,
+    sparkles: true,
+    shape: 'tartBowl',
+    colors: ['#fff29c', '#ebb224', '#8f5908', '#e6fbff'],
+    innerColors: ['#fffad0', '#ffd242', '#c47b10'],
+    decor: 'pineapple-ring',
+    zoneStyle: 'ice',
+    zoneCount: 6,
+    texture: 13
+  }
+]);
+
+// 28 extra squishies: cute (萌物手作, 98..111) & fantasy (梦幻夜光, 112..125).
+registerExtraItems([
+ // === cute · 萌物手作 (98..111) ===
+ {
+  id: 98,
+  series: 'cute',
+  name: '脆皮小熊饼干',
+  bagTitle: '小熊饼干',
+  bagSubtitle: 'BEAR BISCUIT',
+  bagStamp: '酥脆',
+  tag: '脆皮',
+  prompt: '从熊耳朵咬开，听酥脆声',
+  tip: '把巧克力夹心揉匀',
+  fill: '8c522d',
+  mode: 'bar',
+  hit: 'snap',
+  rub: 'crumb',
+  delay: 150, radius: 48, memory: .36, flex: .52, flow: .34,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#f5d293', '#cf8e48', '#8c521e', '#4d2b15'],
+  innerColors: ['#fff2d4', '#d99a59', '#6b3818'],
+  decor: 'bear',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ },
+ {
+  id: 99,
+  series: 'cute',
+  name: '爆浆胖柴犬',
+  bagTitle: '胖柴犬',
+  bagSubtitle: 'SHIBA BUN',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '捏捏胖嘟嘟的柴犬腮帮',
+  tip: '奶黄流心从脸颊挤出来啦',
+  fill: 'f5b038',
+  mode: 'chicken',
+  hit: 'crust',
+  rub: 'cream',
+  delay: 162, radius: 52, memory: .42, flex: .78, flow: .92,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#ffedc7', '#e09d4d', '#a66222', '#fff7e8'],
+  innerColors: ['#fff8d9', '#f7bf4f', '#bd6f19'],
+  decor: 'shiba',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 12
+ },
+ {
+  id: 100,
+  series: 'cute',
+  name: '奶油小兔团',
+  bagTitle: '小兔团',
+  bagSubtitle: 'BUNNY MOCHI',
+  bagStamp: '奶糯',
+  tag: '奶糯',
+  prompt: '轻按软乎乎的长耳兔团',
+  tip: '双指慢慢拉出奶白糯丝',
+  fill: 'ffdce5',
+  mode: 'milk',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 142, radius: 56, memory: .56, flex: 1.06, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#ffffff', '#f5eee8', '#d9cbc3', '#f5a6b8'],
+  innerColors: ['#fffdfd', '#ffd8e3', '#e8a2b7'],
+  decor: 'bunny',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 8
+ },
+ {
+  id: 101,
+  series: 'cute',
+  name: '焦糖布丁猫',
+  bagTitle: '布丁猫',
+  bagSubtitle: 'PUDDING CAT',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '按住猫耳顶的焦糖冻',
+  tip: '把焦糖酱揉进奶布丁里',
+  fill: 'c46a18',
+  mode: 'fried',
+  hit: 'squish',
+  rub: 'honey',
+  delay: 168, radius: 50, memory: .44, flex: .88, flow: 1.08,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#fff2ba', '#f5c758', '#c9881c', '#5e2b09'],
+  innerColors: ['#fff6cf', '#f7be42', '#9e4c0e'],
+  decor: 'cat',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 102,
+  series: 'cute',
+  name: '脆壳小恐龙蛋',
+  bagTitle: '恐龙蛋',
+  bagSubtitle: 'DINO EGG',
+  bagStamp: '脆壳',
+  tag: '脆皮',
+  prompt: '咔嚓捏裂斑点恐龙蛋壳',
+  tip: '沿裂缝挤出抹茶奶心',
+  fill: '80c988',
+  mode: 'egg',
+  hit: 'shell',
+  rub: 'yolk',
+  delay: 176, radius: 54, memory: .28, flex: .42, flow: .96,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dinoEgg',
+  colors: ['#f0fbe8', '#9fd6a8', '#4f9162', '#396b47'],
+  innerColors: ['#f4ffe3', '#a6db84', '#50874c'],
+  decor: 'dino',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 18
+ },
+ {
+  id: 103,
+  series: 'cute',
+  name: '粉红猪猪包',
+  bagTitle: '猪猪包',
+  bagSubtitle: 'PIGGY BUN',
+  bagStamp: '奶糯',
+  tag: '奶糯',
+  prompt: '戳戳翘起来的粉色猪鼻子',
+  tip: '松手看奶黄馅慢慢鼓回',
+  fill: 'ffba52',
+  mode: 'bun',
+  hit: 'bread',
+  rub: 'cream',
+  delay: 172, radius: 58, memory: .46, flex: .98, flow: .34,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#ffe3ec', '#f7adc3', '#d47492', '#f280a4'],
+  innerColors: ['#fff5d6', '#ffd166', '#d68928'],
+  decor: 'pig',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 10
+ },
+ {
+  id: 104,
+  series: 'cute',
+  name: '爆珠青蛙荷叶',
+  bagTitle: '青蛙荷叶',
+  bagSubtitle: 'FROG DEW',
+  bagStamp: '爆珠',
+  tag: '爆珠',
+  prompt: '一颗颗捏爆荷叶上的露珠',
+  tip: '青苹果露珠拌开超清爽',
+  fill: '6ed97a',
+  mode: 'boba',
+  hit: 'pop',
+  rub: 'juice',
+  delay: 138, radius: 22, memory: .18, flex: .58, flow: .78,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#d4f7a3', '#6fc458', '#347d2f', '#f58ca8'],
+  innerColors: ['#efffcf', '#8ee374', '#38873c'],
+  decor: 'frog',
+  zoneStyle: 'pearls',
+  zoneCount: 14,
+  texture: 9
+ },
+ {
+  id: 105,
+  series: 'cute',
+  name: '酥皮小海豹',
+  bagTitle: '小海豹',
+  bagSubtitle: 'SEAL PUFF',
+  bagStamp: '纯脆',
+  tag: '纯脆',
+  prompt: '轻轻压扁白胖酥皮小海豹',
+  tip: '揉碎海盐白巧脆屑',
+  fill: 'd9efff',
+  mode: 'palm',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 168, radius: 50, memory: .24, flex: .58, flow: .12,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#ffffff', '#dce4ed', '#9ba8ba', '#536275'],
+  innerColors: ['#f8fcff', '#d4e8f7', '#84a5bd'],
+  decor: 'seal',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 13
+ },
+ {
+  id: 106,
+  series: 'cute',
+  name: '奶酪小仓鼠',
+  bagTitle: '小仓鼠',
+  bagSubtitle: 'HAMSTER CHEESE',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '拉扯仓鼠藏在腮边的芝士',
+  tip: '双指慢慢拉长金黄芝士',
+  fill: 'ffd24d',
+  mode: 'taro',
+  hit: 'puff',
+  rub: 'stretch',
+  delay: 158, radius: 54, memory: .58, flex: .94, flow: .44,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#fff2cc', '#edb968', '#b87a30', '#fffaf0'],
+  innerColors: ['#fff9d6', '#ffd257', '#d18e1f'],
+  decor: 'hamster',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 12
+ },
+ {
+  id: 107,
+  series: 'cute',
+  name: '脆糖蝴蝶结',
+  bagTitle: '糖蝴蝶结',
+  bagSubtitle: 'SUGAR BOW',
+  bagStamp: '糖衣',
+  tag: '糖衣',
+  prompt: '敲碎两边亮晶晶的糖翼',
+  tip: '樱花粉糖衣脆片越捏越香',
+  fill: 'ff96bc',
+  mode: 'mint',
+  hit: 'snap',
+  rub: 'juice',
+  delay: 152, radius: 46, memory: .3, flex: .48, flow: .36,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'ribbonBow',
+  colors: ['#ffe8f1', '#f791b8', '#c74879', '#ffd4e6'],
+  innerColors: ['#fff2f7', '#ff9ec4', '#d14f80'],
+  decor: 'bow',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 7
+ },
+ {
+  id: 108,
+  series: 'cute',
+  name: '棉花糖独角兽',
+  bagTitle: '独角兽',
+  bagSubtitle: 'UNICORN MALLOW',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '从彩虹小角开始拉开棉花糖',
+  tip: '把粉紫梦境揉在一起',
+  fill: 'd2a8ff',
+  mode: 'dumplings',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 148, radius: 56, memory: .6, flex: 1.12, flow: .2,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cuteFace',
+  colors: ['#fff7fc', '#f5c7e8', '#b894eb', '#ffe07d'],
+  innerColors: ['#fff5ff', '#a8f0ff', '#c99eff'],
+  decor: 'unicorn',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 8
+ },
+ {
+  id: 109,
+  series: 'cute',
+  name: '脆壳小企鹅',
+  bagTitle: '小企鹅',
+  bagSubtitle: 'PENGUIN CHOCO',
+  bagStamp: '脆皮',
+  tag: '脆皮',
+  prompt: '捏开黑巧外套，露出奶油肚',
+  tip: '可可碎拌进香草冰淇淋',
+  fill: 'e8f4ff',
+  mode: 'icing',
+  hit: 'snap',
+  rub: 'cream',
+  delay: 164, radius: 48, memory: .36, flex: .56, flow: .32,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#637082', '#2b3442', '#141921', '#ffb84d'],
+  innerColors: ['#ffffff', '#deeeff', '#8fb2d4'],
+  decor: 'penguin',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 11
+ },
+ {
+  id: 110,
+  series: 'cute',
+  name: '抹茶小乌龟',
+  bagTitle: '小乌龟',
+  bagSubtitle: 'MATCHA TURTLE',
+  bagStamp: '脆皮',
+  tag: '脆皮',
+  prompt: '沿着菱格龟壳一片片压碎',
+  tip: '把抹茶菠萝酥揉成团',
+  fill: '78bf67',
+  mode: 'nuts',
+  hit: 'crust',
+  rub: 'crumb',
+  delay: 175, radius: 46, memory: .26, flex: .48, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#cbe39d', '#79b359', '#3f6e2d', '#e6c57a'],
+  innerColors: ['#edffd4', '#8fd175', '#427332'],
+  decor: 'turtle',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 16
+ },
+ {
+  id: 111,
+  series: 'cute',
+  name: '草莓小刺猬',
+  bagTitle: '小刺猬',
+  bagSubtitle: 'BERRY HEDGEHOG',
+  bagStamp: '纯脆',
+  tag: '纯脆',
+  prompt: '揉碎满背的草莓曲奇脆刺',
+  tip: '草莓果酱与酥渣混到一起',
+  fill: 'f26f8c',
+  mode: 'lotus',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 162, radius: 48, memory: .28, flex: .48, flow: .24,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'cuteFace',
+  colors: ['#ffd1dc', '#d97e75', '#8a463d', '#f55d80'],
+  innerColors: ['#ffe6ec', '#f57894', '#b33452'],
+  decor: 'hedgehog',
+  zoneStyle: 'cluster',
+  zoneCount: 6,
+  texture: 19
+ },
+
+ // === fantasy · 梦幻夜光 (112..125, 8 dark bioluminescent stars) ===
+ {
+  id: 112,
+  series: 'fantasy',
+  name: '星空流体球',
+  bagTitle: '星空球',
+  bagSubtitle: 'NEBULA ORB',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '轻旋星云球，搅动流光银河',
+  tip: '让紫蓝星屑慢慢流转',
+  fill: '857dff',
+  mode: 'jelly',
+  hit: 'ice',
+  rub: 'fizz',
+  delay: 145, radius: 56, memory: .34, flex: 1.04, flow: 1.05,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'galaxyOrb',
+  colors: ['#8ef2ff', '#5c46b8', '#1c1245', '#ff94e3'],
+  innerColors: ['#b5f9ff', '#785eff', '#1d144a'],
+  decor: 'nebula',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 6
+ },
+ {
+  id: 113,
+  series: 'fantasy',
+  name: '极光水晶簇',
+  bagTitle: '极光水晶',
+  bagSubtitle: 'AURORA CRYSTAL',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '敲碎发光的极光棱晶',
+  tip: '听晶簇在夜色里碎成星尘',
+  fill: '68f5d6',
+  mode: 'snow',
+  hit: 'ice',
+  rub: 'fizz',
+  delay: 162, radius: 50, memory: .24, flex: .56, flow: .9,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'crystalCluster',
+  colors: ['#e0fff8', '#52e3c8', '#2c478a', '#b685ff'],
+  innerColors: ['#e3fffa', '#5ef0dc', '#52349e'],
+  decor: 'aurora',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ {
+  id: 114,
+  series: 'fantasy',
+  name: '荧光小章鱼',
+  bagTitle: '荧光章鱼',
+  bagSubtitle: 'GLOW OCTOPUS',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '把软Q发光小章鱼轻轻拉开',
+  tip: '触手晃出青紫微光波纹',
+  fill: '7af3f7',
+  mode: 'jelly',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 136, radius: 58, memory: .22, flex: 1.24, flow: .25,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cuteFace',
+  colors: ['#d6ffff', '#52dce8', '#4e399e', '#ff92d4'],
+  innerColors: ['#ecffff', '#7af3f7', '#6c49bd'],
+  decor: 'octopus',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 6
+ },
+ {
+  id: 115,
+  series: 'fantasy',
+  name: '霓虹蝴蝶脆',
+  bagTitle: '霓虹蝶脆',
+  bagSubtitle: 'NEON BUTTERFLY',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '捏碎夜光蝶翼上的糖玻璃',
+  tip: '荧光粉紫碎屑闪烁不停',
+  fill: 'ff72d9',
+  mode: 'camera',
+  hit: 'snap',
+  rub: 'crumb',
+  delay: 156, radius: 48, memory: .22, flex: .44, flow: .22,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'ribbonBow',
+  colors: ['#ffe3fa', '#ff5cc8', '#3c258f', '#6cf7ff'],
+  innerColors: ['#e3ffff', '#ff75d8', '#42288a'],
+  decor: 'butterfly',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 7
+ },
+ {
+  id: 116,
+  series: 'fantasy',
+  name: '月光贝壳珠',
+  bagTitle: '月光贝壳',
+  bagSubtitle: 'MOON SHELL',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '按住贝壳中央的夜光珍珠',
+  tip: '揉开珍珠泛出的月白流光',
+  fill: 'd9e4ff',
+  mode: 'scallop',
+  hit: 'pearl',
+  rub: 'juice',
+  delay: 170, radius: 44, memory: .28, flex: .46, flow: .86,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'tartBowl',
+  colors: ['#ffffff', '#adc0f2', '#394378', '#ffe8a8'],
+  innerColors: ['#fffef7', '#b8d0ff', '#545fa8'],
+  decor: 'moon-shell',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 117,
+  series: 'fantasy',
+  name: '银河气泡瓶',
+  bagTitle: '银河汽水',
+  bagSubtitle: 'COSMIC SODA',
+  bagStamp: '碳酸',
+  tag: '碳酸',
+  prompt: '按压星轨弹珠，听银河冒泡',
+  tip: '紫青气泡带着碎星一起升',
+  fill: '6ce8ff',
+  mode: 'ramune',
+  hit: 'ice',
+  rub: 'fizz',
+  delay: 148, radius: 56, memory: .26, flex: .8, flow: 1.24,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: true, sparkles: true,
+  shape: 'fizzyPouch',
+  colors: ['#c9f9ff', '#5a63e0', '#18144a', '#ff8de0'],
+  innerColors: ['#d9ffff', '#7985ff', '#2a1d6b'],
+  decor: 'cosmic-soda',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 6
+ },
+ {
+  id: 118,
+  series: 'fantasy',
+  name: '萤火虫果冻',
+  bagTitle: '萤火果冻',
+  bagSubtitle: 'FIREFLY JELLY',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '轻弹透明果冻，唤醒萤火光',
+  tip: '金色光点在暗夜慢慢游弋',
+  fill: 'e8ff70',
+  mode: 'jelly',
+  hit: 'squish',
+  rub: 'stretch',
+  delay: 138, radius: 58, memory: .2, flex: 1.26, flow: .35,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'galaxyOrb',
+  colors: ['#faffd1', '#69c996', '#163842', '#ffd84d'],
+  innerColors: ['#fcffcf', '#7af2a8', '#1f5e56'],
+  decor: 'firefly',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 5
+ },
+ {
+  id: 119,
+  series: 'fantasy',
+  name: '樱花琉璃球',
+  bagTitle: '樱花琉璃',
+  bagSubtitle: 'SAKURA DOME',
+  bagStamp: '冰壳',
+  tag: '冰壳',
+  prompt: '轻敲透亮琉璃壳，摇落花瓣',
+  tip: '花露果冻包裹粉嫩樱瓣',
+  fill: 'ffb5cc',
+  mode: 'melon',
+  hit: 'ice',
+  rub: 'juice',
+  delay: 158, radius: 50, memory: .28, flex: .64, flow: .94,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'galaxyOrb',
+  colors: ['#fff7fa', '#ffd4e3', '#e08ba9', '#ff9ec0'],
+  innerColors: ['#fffafc', '#ffbed4', '#e37b9f'],
+  decor: 'sakura-dome',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 6
+ },
+ {
+  id: 120,
+  series: 'fantasy',
+  name: '玫瑰冰晶心',
+  bagTitle: '玫瑰晶心',
+  bagSubtitle: 'ROSE HEART',
+  bagStamp: '糖衣',
+  tag: '糖衣',
+  prompt: '捏裂心形玫瑰冰糖壳',
+  tip: '花香糖浆融进晶莹碎冰',
+  fill: 'f55d86',
+  mode: 'melon',
+  hit: 'ice',
+  rub: 'juice',
+  delay: 156, radius: 48, memory: .3, flex: .54, flow: .98,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'ribbonBow',
+  colors: ['#ffe6ee', '#f26d95', '#a3224c', '#ffffff'],
+  innerColors: ['#fff0f5', '#ff759d', '#b82553'],
+  decor: 'rose-heart',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 7
+ },
+ {
+  id: 121,
+  series: 'fantasy',
+  name: '海洋贝壳砖',
+  bagTitle: '海洋贝砖',
+  bagSubtitle: 'OCEAN BRICK',
+  bagStamp: '碳酸',
+  tag: '碳酸',
+  prompt: '按下浪花冰砖，听气泡翻涌',
+  tip: '海蓝冻与珍珠碎混合揉匀',
+  fill: '68d6eb',
+  mode: 'coconut',
+  hit: 'milk',
+  rub: 'cream',
+  delay: 158, radius: 44, memory: .48, flex: .88, flow: .48,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'layeredBrick',
+  colors: ['#f5feff', '#8ee6f2', '#3593b3', '#ffe5cc'],
+  innerColors: ['#f7ffff', '#84e0f0', '#2e7e9e'],
+  decor: 'ocean-brick',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 9
+ },
+ {
+  id: 122,
+  series: 'fantasy',
+  name: '彩虹水晶糖',
+  bagTitle: '琥珀糖',
+  bagSubtitle: 'KOHAKUTOU',
+  bagStamp: '糖衣',
+  tag: '糖衣',
+  prompt: '咔嚓咬碎外层雾面糖霜',
+  tip: '七彩透心琥珀糖闪闪发光',
+  fill: 'ffa8e4',
+  mode: 'melon',
+  hit: 'snap',
+  rub: 'juice',
+  delay: 152, radius: 46, memory: .26, flex: .52, flow: .72,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'crystalCluster',
+  colors: ['#fff2fe', '#9ceeff', '#b594ff', '#ffd680'],
+  innerColors: ['#fff9e6', '#ffa3e6', '#7ce8ff'],
+  decor: 'kohakutou',
+  zoneStyle: 'ice',
+  zoneCount: 6,
+  texture: 9
+ },
+ {
+  id: 123,
+  series: 'fantasy',
+  name: '琥珀蜜蜂糖',
+  bagTitle: '琥珀蜜糖',
+  bagSubtitle: 'AMBER HONEY',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '压破金黄琥珀壳，挤出花蜜',
+  tip: '拉出晶亮透彻的金色蜜丝',
+  fill: 'f2a418',
+  mode: 'honey',
+  hit: 'puff',
+  rub: 'honey',
+  delay: 168, radius: 46, memory: .38, flex: .56, flow: 1.02,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'galaxyOrb',
+  colors: ['#fff4b8', '#f5ad27', '#a85b08', '#3d2410'],
+  innerColors: ['#fff9cf', '#ffc23d', '#ba660c'],
+  decor: 'amber-bee',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ {
+  id: 124,
+  series: 'fantasy',
+  name: '紫晶簇脆壳',
+  bagTitle: '紫晶脆壳',
+  bagSubtitle: 'AMETHYST CRUSH',
+  bagStamp: '纯脆',
+  tag: '纯脆',
+  prompt: '捏碎错落通透的紫水晶柱',
+  tip: '紫色晶粉闪着清冷微光',
+  fill: 'b67dff',
+  mode: 'snow',
+  hit: 'ice',
+  rub: 'crumb',
+  delay: 160, radius: 48, memory: .22, flex: .48, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'crystalCluster',
+  colors: ['#f8e8ff', '#ba82f2', '#5d2d94', '#ffffff'],
+  innerColors: ['#fbf0ff', '#c994ff', '#6a33a6'],
+  decor: 'amethyst',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 125,
+  series: 'fantasy',
+  name: '幻彩泡泡熊',
+  bagTitle: '泡泡熊',
+  bagSubtitle: 'GUMMY BEAR',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '捏捏Q弹发光的幻彩小熊',
+  tip: '双指拉长七彩荧光软糖',
+  fill: 'ff8ae6',
+  mode: 'jelly',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 138, radius: 56, memory: .22, flex: 1.26, flow: .28,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cuteFace',
+  colors: ['#f7e8ff', '#ff7ae2', '#4c3cb8', '#75f7ff'],
+  innerColors: ['#f0ffff', '#ff96ec', '#6b5ce8'],
+  decor: 'gummy-bear',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 5
+ }
+]);
 
 // Liquid is stored as finite parcels. Only a newly opened pocket releases more.
 // A smooth surface is reconstructed from the parcels after the contact solve.
@@ -2663,6 +5754,9 @@ let bagOpen=false,bagTearAnim=0,bagTearStart=0,tornFilm=null;
 let bubbles=[],sparkles=[],cameraFlash=0,cameraFlashed=false,cameraFlashPos={x:216,y:216};
 let marble=null,lastClink=0,lastBubbleSpawn=0;
 function isBagged(){return !bagOpen}
+function getMeta(i){return (typeof extraMeta!=='undefined'&&extraMeta[i])||null}
+function hasMarble(i){let m=getMeta(i);return !!(recipes[i]&&recipes[i].mode==='ramune')||!!(m&&m.marble)}
+function hasSparkle(i){let m=getMeta(i);return !!(m&&m.sparkles)}
 function hexToRgb(hex){
  let clean=String(hex||'').replace('#','').trim();
  if(!/^[0-9a-fA-F]{6}$/.test(clean))return [244,162,29];
@@ -2934,10 +6028,10 @@ function startGame(id){
  body=body||layer(1);rgba=rgba||pixels(body.c,S,S);
  rgba.data.fill(0);body.c.putImageData(rgba,0,0);
  fill=hexToRgb(diyState.fillHex||items[index][5]);
- marble=mode==='ramune'?{x:216,y:196,vx:0,vy:0,r:23,rot:0}:null;
+ marble=hasMarble(id)?{x:216,y:196,vx:0,vy:0,r:23,rot:0}:null;
  for(let f of [strain,cut,shearX,shearY,sink,stretchX,stretchY])f.fill(0);
  resetLiquid();
- if(mode==='ramune'){
+ if(marble){
   for(let i=0;i<22;i++)spawnBubbles(range(88,344),range(108,356),1,14,range(.72,1.15));
   activeUntil=Date.now()+2800
  }else if(isBagged()&&diyState.bubbles>0){
@@ -3033,7 +6127,8 @@ function interact(p,x,y,now,first){
  let z=contactZone(x,y),r=recipe.radius;
  let n=0,l=0,rad=24,dir=1.46,spread=2.86,delay=0;
  let onFood=scene.data[texel(x,y)+3]>115;
- let discrete=['berries','tea','boba','honey','wine','fried','nuts','coconut','dumplings','halves','sticks','paw','tanghulu','ikura'].includes(mode);
+ let discrete=['berries','tea','boba','honey','wine','fried','nuts','coconut','dumplings','halves','sticks','paw','tanghulu','ikura'].includes(mode)&&zones.length>0;
+ let zr=z?z.r:r,zrY=z?z.rY:r;
  if(mode==='melon'&&z&&z.kind==='ice'){
   if(z.burst)return;
   z.burst=true;p.lastX=x;p.lastY=y;
@@ -3048,7 +6143,7 @@ function interact(p,x,y,now,first){
  if(discrete&&!z||!onFood&&!z)return;
  if(discrete&&z.burst)return;
  if(discrete){z.burst=true;x=z.x;y=z.y}
- if((mode==='scallop'||mode==='crab')&&!opened&&!z)return;
+ if((mode==='scallop'||mode==='crab')&&!opened&&!z&&zones.length>0)return;
  if(!first&&!discrete&&hypot(x-p.lastX,y-p.lastY)<r*(mode==='bun'?.8:.46))return;
  p.lastX=x;p.lastY=y;
  switch(mode){
@@ -3080,7 +6175,7 @@ function interact(p,x,y,now,first){
  break;
  case 'fried':n=expose(x,y,68,59,0,1);l=30;rad=30;spread=3.14;break;
  case 'sticks':case 'coconut':case 'dumplings':case 'paw':
- n=1;indent(x,y,z.r*1.65,0,0,.81);
+ n=1;indent(x,y,zr*1.65,0,0,.81);
  if(mode==='coconut'){l=2;rad=16}
  break;
  case 'milk':case 'cake':
@@ -3089,7 +6184,9 @@ function interact(p,x,y,now,first){
  n=expose(x,y,r*.85,r*.6,.4,.64);
  if(mode==='rice'&&x<208){l=0}else{l=mode==='soup'?10:4;rad=mode==='soup'?32:20}
  break;
- case 'citrus':if(!z||z.burst)return;z.burst=true;
+ case 'citrus':
+ if(!z){if(zones.length)return;n=expose(x,y,56,23,Math.atan2(y-216,x-216),.91);l=10;rad=22;break}
+ if(z.burst)return;z.burst=true;
  n=expose(z.x,z.y,56,23,Math.atan2(z.y-216,z.x-216),.91);l=10;rad=22;break;
  case 'apple':n=expose(x,y,57,13,Math.atan2(y-216,x-216),.83);l=3;rad=14;break;
  case 'potato':
@@ -3099,8 +6196,8 @@ function interact(p,x,y,now,first){
  case 'halves':n=expose(x,y,60,91,-.22,.75);l=21;rad=31;break;
  case 'nuts':n=splitShell(x,y,57,1,z);fragments(x,y,51,5,5);break;
  case 'tea':case 'boba':case 'wine':case 'honey':
- n=expose(x,y,z.r*1.36,z.rY*1.35,0,1);
- l=z.r>20?10:4;rad=z.r>20?23:13;delay=30;break;
+ n=expose(x,y,zr*1.36,zrY*1.35,0,1);
+ l=zr>20?10:4;rad=zr>20?23:13;delay=30;break;
  case 'root':n=splitShell(x,y,39,1);if(n)fragments(x,y,34,6,7);break;
  case 'crab':
  n=splitShell(x,y,52,1);if(n){l=14;rad=25;fragments(x,y,48,5,7)}break;
@@ -3116,7 +6213,7 @@ function interact(p,x,y,now,first){
  if(n)fragments(x,y,42,6,9,true);
  break;
  case 'tanghulu':
- n=splitShell(x,y,z.r*1.2,1,z)+expose(x,y,z.r*1.1,z.r*1.1,0,.95)+1;
+ n=splitShell(x,y,zr*1.2,1,z)+expose(x,y,zr*1.1,zr*1.1,0,.95)+1;
  l=14;rad=24;spread=3.14;delay=20;
  fragmentsCustom(x,y,30,9,8,['#fff1c8','#ffcf6b','#f2a33a','#e05344'],true);
  playClinkSafe(now,.28);
@@ -3132,9 +6229,9 @@ function interact(p,x,y,now,first){
  l=0;
  break;
  case 'ikura':
- n=expose(x,y,z.r*1.25,z.rY*1.25,0,1)+1;
+ n=expose(x,y,zr*1.25,zrY*1.25,0,1)+1;
  l=9;rad=16;spread=3.14;delay=14;
- fragmentsCustom(x,y,z.r*.9,6,4.5,['#ff8e2b','#ffbe5c','#e64f0c','#ffe6b0']);
+ fragmentsCustom(x,y,zr*.9,6,4.5,['#ff8e2b','#ffbe5c','#e64f0c','#ffe6b0']);
  break;
  case 'cornrib':
  n=splitShell(x,y,r*1.08,1);
@@ -3192,6 +6289,7 @@ function interact(p,x,y,now,first){
  }
  }
  if(l&&drops.length<138)releasePocket(x,y,l,rad,dir,spread,now,delay);
+ if(hasSparkle(index)&&mode!=='camera'&&mode!=='jelly')spawnSparkles(x,y,first?9:5,42,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
  if(first||discrete||now-lastYield>154){
  feedback('crack',first||discrete?1:.6);lastYield=now;
  shake=hard?1.85:mode==='palm'?.96:.39
@@ -3203,8 +6301,9 @@ function press(id,x,y,pressure=.5){
  if(mode==='lotus'&&isBagged()&&y<68){toggleBag(true);return}
  feedback('press');
  fingers.set(id,{x,y,lx:x,ly:y,startX:x,startY:y,lastX:x,lastY:y,born:now,move:now,next:now+620,drag:0,pressure,depth:.08,open:false,vx:0,vy:0,speedX:0,speedY:0});
- if(mode==='ramune'){spawnBubbles(x,y,10,28,1.05);activeUntil=max(activeUntil,now+2800)}
+ if(marble){spawnBubbles(x,y,10,28,1.05);activeUntil=max(activeUntil,now+2800)}
  else if(isBagged()&&diyState.bubbles>0){spawnBubbles(x,y,diyState.bubbles>=2?9:4,24,diyState.bubbles>=2?1.08:.78);activeUntil=max(activeUntil,now+2200)}
+ if(hasSparkle(index))spawnSparkles(x,y,4,26,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
  lastAction=now;wake()
 }
 function move(id,x,y,pressure=.5){
@@ -3247,8 +6346,8 @@ function advance(p,now,dt){
  interact(p,x,y,now,false);indent(x,y,recipe.radius*1.72,vx/n,vy/n,.94)
  }
  for(let a of parts){let w=clamp(1-hypot(a.x-p.x,a.y-p.y)/78);a.x+=vx*w*.44;a.y+=vy*w*.44}
- if(mode==='ramune'&&dist>3){spawnBubbles(p.x,p.y,2,18,1.02);activeUntil=max(activeUntil,now+2600)}
- else if(mode==='jelly'&&dist>4&&rand()<.55){spawnSparkles(p.x,p.y,2,26,['#7af3f7','#c4b5fd','#ff9de2','#e6fbff'])}
+ if(marble&&dist>3){spawnBubbles(p.x,p.y,2,18,1.02);activeUntil=max(activeUntil,now+2600)}
+ else if((mode==='jelly'||hasSparkle(index))&&dist>4&&rand()<(mode==='jelly'?.55:.42)){spawnSparkles(p.x,p.y,2,26,['#7af3f7','#c4b5fd','#ff9de2','#e6fbff','#fff08c'])}
  else if(isBagged()&&diyState.bubbles>0&&dist>4&&rand()<(diyState.bubbles>=2?.65:.28)){spawnBubbles(p.x,p.y,diyState.bubbles>=2?2:1,16,diyState.bubbles>=2?1.08:.76);activeUntil=max(activeUntil,now+2200)}
  }else if(now-p.opened<440){
  indent(p.x,p.y,r*1.62,0,0,.6+.4*clamp((now-p.opened)/354))
@@ -3355,12 +6454,12 @@ function update(now,dt){
   }
  }
  if(typeof updateToppings==='function')updateToppings(now,dt,bagged,pts,sampleSlimeVel);
- // Ambient bubbles (ramune, snow, DIY fizzy pouch)
- if(bagged&&(mode==='ramune'||(mode==='snow'&&snowTime)||(diyState.bubbles>0&&(pts.length||now<activeUntil)))){
-  let gap=mode==='ramune'?95:diyState.bubbles>=2?95:210;
-  if(now-lastBubbleSpawn>gap&&bubbles.length<(mode==='ramune'?36:diyState.bubbles>=2?54:24)){
+ // Ambient bubbles (ramune/marble fizz, snow, DIY fizzy pouch)
+ if(bagged&&(marble||(mode==='snow'&&snowTime)||(diyState.bubbles>0&&(pts.length||now<activeUntil)))){
+  let gap=marble?95:diyState.bubbles>=2?95:210;
+  if(now-lastBubbleSpawn>gap&&bubbles.length<(marble?36:diyState.bubbles>=2?54:24)){
    lastBubbleSpawn=now;
-   spawnBubbles(range(88,344),mode==='ramune'?range(290,362):range(316,362),mode==='ramune'||diyState.bubbles>=2?2:1,28,mode==='ramune'?1.05:diyState.bubbles>=2?1.08:.78)
+   spawnBubbles(range(88,344),marble?range(290,362):range(316,362),marble||diyState.bubbles>=2?2:1,28,marble?1.05:diyState.bubbles>=2?1.08:.78)
   }
  }
  for(let b of bubbles){
@@ -3383,7 +6482,7 @@ function update(now,dt){
   bagTearAnim=max(0,1-(now-bagTearStart)/450);
   if(bagTearAnim===0&&tornFilm){if(tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();tornFilm=null}
  }
- if(marble&&mode==='ramune'){
+ if(marble){
   marble.vx+=sin(now*.0019)*.012*h;
   marble.vy+=.055*h;
   for(let p of pts){
@@ -3763,6 +6862,14 @@ function drawJellyAura(c,now){
  }
  c.restore()
 }
+function drawDarkGlow(c,now){
+ let pulse=.5+.5*sin(now*.0026);
+ let [r,g,b]=fill||[122,243,247];
+ c.save();
+ c.globalCompositeOperation='lighter';
+ oval(c,216,214,164+pulse*18,158+pulse*16,radial(c,216,208,176+pulse*16,'rgba('+r+','+g+','+b+','+(.22+pulse*.14)+')','rgba(164,132,255,'+(.12+pulse*.09)+')','rgba('+r+','+g+','+b+',0)'));
+ c.restore()
+}
 function pressureClip(c){
  c.beginPath();
  for(let k=0;k<4;k++){
@@ -3788,7 +6895,9 @@ function render(c,t,now){
  }
  c.scale(1+squeeze*.009+(edgeLoad[1]+edgeLoad[3])*.016,1-squeeze*.013+(edgeLoad[0]+edgeLoad[2])*.014);c.translate(-216,-216);
  c.drawImage(scene.back.el,0,0,S,S);
- if(mode==='jelly')drawJellyAura(c,now);
+ let metaNow=getMeta(index),isDarkBg=typeof darkItems!=='undefined'&&darkItems.has(index);
+ if(mode==='jelly'||(metaNow&&metaNow.decor==='octopus'))drawJellyAura(c,now);
+ else if(isDarkBg)drawDarkGlow(c,now);
  let bagged=isBagged();
  c.save();
  if(bagged)pressureClip(c)
@@ -3809,7 +6918,7 @@ function render(c,t,now){
  })
  }
  if(typeof drawToppings==='function')drawToppings(c,now);
- if(mode==='ramune')drawMarble(c);
+ if(marble)drawMarble(c);
  drawBubbles(c);
  drawSparkles(c);
  if(bagged){
@@ -3858,7 +6967,8 @@ function frame(){
  update(now,dt);redraw(now);
  let shardsMoving=stuckShards.some(s=>abs(s.vx)+abs(s.vy)>.05);
  let topActive=typeof hasActiveToppings==='function'&&hasActiveToppings();
- if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||shardsMoving||topActive||now<activeUntil||now-lastAction<1420)wake()
+ let isDarkFrame=typeof darkItems!=='undefined'&&darkItems.has(index);
+ if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||isDarkFrame||marble||shardsMoving||topActive||now<activeUntil||now-lastAction<1420)wake()
 }
 
 const info=api.getWindowInfo?api.getWindowInfo():api.getSystemInfoSync(),W=info.windowWidth||info.screenWidth,H=info.windowHeight||info.screenHeight;
@@ -3873,10 +6983,25 @@ let screenMode='play',hidden=false,tab=0,scroll=0,controls=new Map(),pressed='',
 D=1.5;
 ui.scale(ratio*U,ratio*U);ui.translate(origin/U,0);ui.lineJoin='round';ui.lineCap='round';
 function isDark(){return typeof darkItems!=='undefined'&&darkItems.has(index)}
-function getW2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:items.length-24},(_,i)=>24+i)}
+function getW2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:min(18,max(0,items.length-24))},(_,i)=>24+i)}
+function getTabList(){
+ const base=[
+  {label:'脆皮',ids:()=>[0,1,2,3,4,5]},
+  {label:'奶糯',ids:()=>[6,7,8,9,10,11]},
+  {label:'果香',ids:()=>[12,13,14,15,16,17]},
+  {label:'混搭',ids:()=>[18,19,20,21,22,23]},
+  {label:'第二弹',ids:()=>getW2Order()}
+ ];
+ if(items.length>42)base.push({label:'新品',ids:()=>Array.from({length:items.length-42},(_,i)=>42+i)});
+ return base
+}
 function getTabIds(t){
- if(t===4)return getW2Order();
- let ids=[];for(let i=t*6;i<t*6+6&&i<24;i++)ids.push(i);return ids
+ const list=getTabList(),entry=list[clamp(t,0,list.length-1)];
+ return entry?entry.ids():[]
+}
+function getBadgeLabel(id){
+ if(id>=42&&typeof getSeriesForItem==='function'){const s=getSeriesForItem(id);if(s)return s.label}
+ return id>=24?'第二弹':''
 }
 function textAt(s,x,y,size,col=ink,song=false){
  ui.textAlign='center';ui.textBaseline='middle';ui.fillStyle=col;
@@ -3923,12 +7048,14 @@ function redraw(now){
  textAt(('0'+(index+1)).slice(-2)+'  /  24',216,hy-18,15,dark?'#b8dce8':'#735038');
  shape(ui,[161,hy-18,184,hy-18,'M',248,hy-18,271,hy-18],null,dark?'#6be8f266':'#866649',1)
  }else{
- textAt('再捏一颗',171,hy-19,15,dark?'#d6f6fc':green,true);
- local(ui,233,hy-20,-.069,()=>{rect(ui,-22,-9,44,18,3,'#a33d27','#ffcf9b');textAt('第二弹',0,0,11.5,'#fffae0',true)});
- let pos=w2.indexOf(index);
- textAt(String(pos>=0?pos+1:index-23).padStart(2,'0')+' / '+w2.length,288,hy-19,13,dark?'#9adce8':'#735038',true)
+ let badge=getBadgeLabel(index);
+ let sids=index>=42&&typeof getSeriesForItem==='function'&&getSeriesForItem(index)?getSeriesForItem(index).ids():w2;
+ let pos=sids.indexOf(index);
+ textAt('再捏一颗',165,hy-19,14.5,dark?'#d6f6fc':green,true);
+ local(ui,229,hy-20,-.069,()=>{rect(ui,-26,-9,52,18,3,'#a33d27','#ffcf9b');textAt(badge,0,0,10.5,'#fffae0',true)});
+ textAt(String(pos>=0?pos+1:1).padStart(2,'0')+' / '+sids.length,288,hy-19,12.5,dark?'#9adce8':'#735038',true)
  }
- let title=items[index][0],tsize=title.length>=6?26:index<24?29:31;
+ let title=items[index][0],tsize=title.length>=7?23:title.length>=6?26:index<24?29:31;
  textAt(title,216,hy+13,tsize,dark?'#e9fbff':ink,true);
  if(index>=24&&typeof wave2Tags!=='undefined'&&wave2Tags[index]){
   let tx=216+min(108,title.length*tsize*.52+24);
@@ -3967,19 +7094,20 @@ function panel(){
  });
  button(216,cy+94,260,48,true);textAt('完成',216,cy+94,19,paperColor)
 }
-const tabs=['脆皮','奶糯','果香','混搭','第二弹'],gridTop=top+143;
+const gridTop=top+143;
 function albumPage(){
- let dark=isDark(),w2=getW2Order(),ids=getTabIds(tab);
+ let dark=isDark(),tabList=getTabList(),ids=getTabIds(tab);
  base();button(61,top+41,50,50);
  shape(ui,[65,top+32,56,top+41,65,top+50],null,dark?'#6be8f2':green,2.4);
  textAt('捏捏图鉴',216,top+41,28,dark?'#e9fbff':ink,true);
- let done=tab===4?[...tried].filter(i=>i>=24&&i<items.length).length:[...tried].filter(i=>i<24).length;
- let den=tab===4?w2.length:24;
- textAt(done+' / '+den,365,top+41,15,dark?'#8beaf5':'#a33e26');
- for(let i=0;i<5;i++){
- let x=63+i*76;
- if(i===tab)rect(ui,x-36,top+86,72,43,22,dark?'#1f7784':green);
- textAt(tabs[i],x,top+107,17,tab===i?'white':(dark?'#bcdde6':ink))
+ let done=ids.filter(i=>tried.has(i)).length;
+ let totalDone=[...tried].filter(i=>i>=0&&i<items.length).length;
+ textAt((tab===4?done+' / '+ids.length:totalDone+' / '+items.length),360,top+41,14,dark?'#8beaf5':'#a33e26');
+ let count=tabList.length,step=count>5?64:76,x0=216-(count-1)*step*.5;
+ for(let i=0;i<count;i++){
+ let x=x0+i*step;
+ if(i===tab)rect(ui,x-step*.46,top+86,step*.92,43,22,dark?'#1f7784':green);
+ textAt(tabList[i].label,x,top+107,count>5?14.5:17,tab===i?'white':(dark?'#bcdde6':ink))
  }
  ui.save();ui.beginPath();ui.rect(0,gridTop,S,H/U-gridTop);ui.clip();
  for(let j=0;j<ids.length;j++){
@@ -3998,7 +7126,7 @@ function albumPage(){
    textAt(wave2Tags[id],0,0,10.5,dark?'#ff9ab2':'#ac3820',true)
   })
  }
- textAt(items[id][0],x+88,y+206,15.5,id===index?(dark?'#6be8f2':green):(dark?'#e9fbff':ink),true);
+ textAt(items[id][0],x+88,y+206,15,id===index?(dark?'#6be8f2':green):(dark?'#e9fbff':ink),true);
  if(tried.has(id)){
  oval(ui,x+160,y+206,9,9,'#a93822');
  shape(ui,[x+155,y+206,x+159,y+210,x+165,y+202],null,'white',1.7)
@@ -4008,7 +7136,7 @@ function albumPage(){
 }
 function selectTab(t){
  if(t!==tab)for(let [id,el] of thumbs){if(el.dispose)el.dispose();thumbs.delete(id)}
- tab=t;scroll=0;albumPage()
+ tab=clamp(t,0,getTabList().length-1);scroll=0;albumPage()
 }
 function setLevel(i){
  level=i;write('level',i);failed=false;stopFeedback();buzz(.68);
@@ -4027,10 +7155,13 @@ function command(x,y){
  return ''
 }
 function action(name,x,y){
- if(name==='图鉴'){cancelAll();screenMode='album';selectTab(index>=24?4:floor(index/6))}
+ if(name==='图鉴'){cancelAll();screenMode='album';selectTab(index>=42?5:index>=24?4:floor(index/6))}
  else if(name==='图鉴页'){
  if(y<top+78&&x<104){screenMode='play';refresh()}
- else if(y>=top+80&&y<gridTop)selectTab(clamp(Math.round((x-63)/76),0,4));
+ else if(y>=top+80&&y<gridTop){
+  let count=getTabList().length,step=count>5?64:76,x0=216-(count-1)*step*.5;
+  selectTab(clamp(Math.round((x-x0)/step),0,count-1))
+ }
  else if(y>=gridTop&&x>31&&x<398){
  let ids=getTabIds(tab);
  let j=floor((y-gridTop+scroll)/239)*2+(x>216?1:0);
@@ -4042,7 +7173,7 @@ function action(name,x,y){
  else if(abs(y-cy-20)<26&&x>=140&&x<368)setSound(Math.round((x-178)/76))
  }else if(name==='震动'){setLevel(level?0:2);notify(level?'震动已开启 · 长按调整手感':'震动已关闭 · 长按调整手感')}
  else if(name==='重捏'||name==='下一个'){
- let w2=getW2Order(),order=[...w2,...Array.from({length:24},(_,i)=>i)],pos=order.indexOf(index);
+ let w2=getW2Order(),extra=Array.from({length:max(0,items.length-42)},(_,i)=>42+i),order=[...w2,...extra,...Array.from({length:24},(_,i)=>i)],pos=order.indexOf(index);
  startGame(name==='重捏'?index:order[(pos+1)%order.length]);prime();sfx('down',.48);buzz(.34)
  }
  redraw(Date.now())

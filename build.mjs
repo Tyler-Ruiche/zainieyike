@@ -10,14 +10,17 @@ for(const name of readdirSync('audio').filter(f=>f.endsWith('.wav')).sort()){
  recordings[id]=data.subarray(44).toString('base64');
  durations[id]=Math.ceil((data.length-44)*1000/44100)
 }
-for(const key of ['down','up',...Array.from(read('materials.js').matchAll(/\['\w+','(\w+)','(\w+)',\d+,/g),m=>m.slice(1)).flat()]){
+const extraKeys=['catalogExtra1.js','catalogExtra2.js','catalogExtra3.js'].flatMap(f=>
+ Array.from(read(f).matchAll(/(?:hit|rub)\s*:\s*['"](\w+)['"]/g),m=>m[1])
+);
+for(const key of new Set(['down','up',...Array.from(read('materials.js').matchAll(/\['\w+','(\w+)','(\w+)',\d+,/g),m=>m.slice(1)).flat(),...extraKeys])){
  if(!recordings[key]||!recordings[key+'1'])throw Error('Missing sound '+key)
 }
 function assemble(names){
  return 'const soundLength='+JSON.stringify(durations)+';\n'+names.map(f=>read(f+'.js')).join('\n')
   .replace('/* recordings */ {}',()=>JSON.stringify(recordings))
 }
-const shared=['art','diyMedia','food','materials','liquid','toppings'];
+const shared=['art','diyMedia','food','materials','extraArtLib','catalogExtra1','catalogExtra2','catalogExtra3','liquid','toppings'];
 const web=assemble(['browser',...shared,'samples','feedback','physics','game']);
 const html=read('page.html').replace('/* styles */',()=>read('ui.css')).replace('/* game */',()=>"'use strict';\n"+web);
 mkdirSync('GitHub Pages',{recursive:true});

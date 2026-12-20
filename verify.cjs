@@ -6,13 +6,13 @@ getStorageSync:k=>'',setStorageSync:()=>{},getWindowInfo:()=>({windowWidth:432,w
 getMenuButtonBoundingClientRect:()=>({bottom:71}),vibrateShort:opts=>buzzes.push([now,opts.type||'pulse']),
 createInnerAudioContext:()=>({stop(){},play(){assert(fs.existsSync(project+'/'+this.src),this.src);sounds.push([now,this.src,this.volume,this.playbackRate||1])}}),
 ...Object.fromEntries(['TouchStart','TouchEnd','TouchMove','TouchCancel','Hide','Show'].map(k=>['on'+k,fn=>events[k]=fn]))};
-const code=fs.readFileSync(project+'/game.js','utf8').replace('wood(desk);startGame(0);prime()',`globalThis.setSound=setSound;globalThis.inspectGame=()=>({index,broken,mode,touches:fingers.size,walls:walls.map(w=>w.stretch),confined:drops.every(d=>d.x>=bounds[3][limitX(d.y)]-1&&d.x<=bounds[1][limitX(d.y)]+1&&d.y>=bounds[0][limitX(d.x)]-1&&d.y<=bounds[2][limitX(d.x)]+1),parts:parts.length,drops:drops.length,load:edgeLoad.slice(),zones:zones.filter(a=>a.burst).length,cy:cy*U,hy:hy*U,fy:fy*U,gy:gy*U,bagged:typeof isBagged==='function'?isBagged():index!==26,dark:typeof darkItems!=='undefined'&&darkItems.has(index)});globalThis.loadLevel=startGame;globalThis.allZones=()=>zones;globalThis.setLevel=setLevel;wood(desk);startGame(0);prime()`);
+const code=fs.readFileSync(project+'/game.js','utf8').replace('wood(desk);startGame(0);prime()',`globalThis.totalItems=()=>items.length;globalThis.setSound=setSound;globalThis.inspectGame=()=>({index,broken,mode,touches:fingers.size,walls:walls.map(w=>w.stretch),confined:drops.every(d=>d.x>=bounds[3][limitX(d.y)]-1&&d.x<=bounds[1][limitX(d.y)]+1&&d.y>=bounds[0][limitX(d.x)]-1&&d.y<=bounds[2][limitX(d.x)]+1),parts:parts.length,drops:drops.length,load:edgeLoad.slice(),zones:zones.filter(a=>a.burst).length,cy:cy*U,hy:hy*U,fy:fy*U,gy:gy*U,bagged:typeof isBagged==='function'?isBagged():index!==26,dark:typeof darkItems!=='undefined'&&darkItems.has(index)});globalThis.loadLevel=startGame;globalThis.allZones=()=>zones;globalThis.setLevel=setLevel;wood(desk);startGame(0);prime()`);
 let box={wx:api,tt:api,Date:{now:()=>now},requestAnimationFrame:cb=>queue.push(cb),console,setTimeout,clearTimeout};
 new Function('wx','tt','Date','requestAnimationFrame','globalThis',code)(api,api,box.Date,box.requestAnimationFrame,box);
-let info=()=>box.inspectGame(),cy=info().cy;
+let info=()=>box.inspectGame(),cy=info().cy,total=box.totalItems();
 function sim(phase,...points){events['Touch'+phase]({changedTouches:points.map(([x,y],identifier)=>({identifier,clientX:x,clientY:y+cy-216}))})}
 function step(frames=1){for(let i=0;i<frames;i++){now+=32;let q=queue;queue=[];for(let f of q)f()}}
-for(let i=0;i<42;i++){
+for(let i=0;i<total;i++){
  box.loadLevel(i);
  const z=box.allZones()[0]||{x:i===4?125:i===21?247:215,y:i===21?142:219},x=z.x,y=z.y;
  const mark=sounds.length;
@@ -34,7 +34,7 @@ sim('End',[35,382],[387,382]);step(41);assert(info().walls.every(x=>x<.16),'pres
 assert(info().confined,'contents outside the seal');
 let n=buzzes.length;box.setLevel(0);
 box.loadLevel(2);sim('Start',[212,211]);step(16);sim('Cancel',[212,211]);step(3);assert.equal(buzzes.length,n);
-assert.equal(info().touches,0);console.log('OK', project, sounds.length,'sound events',buzzes.length,'pulses');
+assert.equal(info().touches,0);console.log('OK', project, total,'items',sounds.length,'sound events',buzzes.length,'pulses');
 // Use the same input sequence to check mute, volume and two-finger polyphony.
 box.setSound(0);
 let mark=sounds.length;

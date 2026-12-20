@@ -199,7 +199,7 @@ function drawSealThread(c,style){
 }
 function printLabel(c,item,id){
  if(id===26||(typeof noPouch!=='undefined'&&noPouch.has(id)))return;
- let light=[1,4,12,14,17,23,24,28,34,37].includes(id);
+ let light=[1,4,12,14,17,23,24,28,34,37].includes(id)||(typeof extraMeta!=='undefined'&&!!(extraMeta[id]&&extraMeta[id].lightLabel));
  let col=id===35?'#3a2328':id===39?'#154f62':light?'#fff2dc':'#2b211c';
  let y=({0:262,29:311,30:157,34:248,35:318,37:300,39:266})[id]??242;
  local(c,212,y,id===1?.069:-.087,()=>{

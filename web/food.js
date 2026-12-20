@@ -762,6 +762,7 @@ function drawFood(c,b,id){
   c.restore();
   texture=5;break;
  }
+ default: if(typeof drawExtraFood==='function'&&typeof extraMeta!=='undefined'&&extraMeta[id]){texture=drawExtraFood(c,b,id);break}
  }
  return texture
 }
