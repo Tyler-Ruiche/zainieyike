@@ -96,29 +96,29 @@ function applyShellDiy(baseFoodEl, outFoodLayer, diy) {
   c.globalCompositeOperation = 'source-atop';
   _drawCoverImage(c, diy.shellImg, 0, 0, w, h);
 
-  // Subtle 3D studio bevel lighting keeps imported photos sculptural and tactile.
+  // Subtle inset 3D studio lighting keeps imported photos sculptural with zero white edge bleed.
   c.globalAlpha = 1;
   c.fillStyle = radial(
-   c, w * 0.30, h * 0.26, w * 0.54,
-   'rgba(255,250,235,0.28)', 'rgba(255,244,220,0.08)', 'rgba(255,244,220,0)'
+   c, w * 0.34, h * 0.30, w * 0.42,
+   'rgba(255,248,232,0.18)', 'rgba(255,242,218,0.04)', 'rgba(255,242,218,0)'
   );
   c.fillRect(0, 0, w, h);
 
   c.fillStyle = radial(
-   c, w * 0.72, h * 0.76, w * 0.62,
-   'rgba(36,18,8,0.28)', 'rgba(36,18,8,0.10)', 'rgba(36,18,8,0)'
+   c, w * 0.70, h * 0.74, w * 0.56,
+   'rgba(36,18,8,0.26)', 'rgba(36,18,8,0.09)', 'rgba(36,18,8,0)'
   );
   c.fillRect(0, 0, w, h);
 
   c.fillStyle = lin(
-   c, w * 0.14, h * 0.12, w * 0.86, h * 0.88,
-   'rgba(255,252,244,0.20)', 'rgba(255,255,255,0)', 'rgba(32,14,5,0.22)'
+   c, w * 0.18, h * 0.16, w * 0.84, h * 0.86,
+   'rgba(255,248,236,0.09)', 'rgba(255,255,255,0)', 'rgba(32,14,5,0.20)'
   );
   c.fillRect(0, 0, w, h);
 
-  // Crisp upper-left inner rim sheen.
-  shine(c, w * 0.34, h * 0.27, w * 0.15, h * 0.044, 0.34, -0.52);
-  shine(c, w * 0.68, h * 0.73, w * 0.11, h * 0.032, 0.14, -0.52);
+  // Soft inset specular sheen kept well clear of silhouette edges.
+  shine(c, w * 0.36, h * 0.30, w * 0.12, h * 0.036, 0.18, -0.52);
+  shine(c, w * 0.65, h * 0.70, w * 0.09, h * 0.026, 0.06, -0.52);
  }
 
  if (rgb) {
@@ -147,11 +147,11 @@ function applyShellDiy(baseFoodEl, outFoodLayer, diy) {
   c.fillStyle = col;
   c.fillRect(0, 0, w, h);
 
-  // Preserve warm highlight bounce so tinted shells keep rich 3D form.
+  // Preserve warm inset highlight bounce without washing edges chalky white.
   c.globalAlpha = 1;
   c.fillStyle = radial(
-   c, w * 0.31, h * 0.25, w * 0.44,
-   'rgba(255,252,245,0.22)', 'rgba(255,248,236,0.06)', 'rgba(255,248,236,0)'
+   c, w * 0.34, h * 0.29, w * 0.36,
+   'rgba(255,248,236,0.14)', 'rgba(255,244,228,0.03)', 'rgba(255,244,228,0)'
   );
   c.fillRect(0, 0, w, h);
 
@@ -182,8 +182,8 @@ function applyInnerDiy(baseInsideData, diy) {
    c.fillRect(0, 0, S, S);
   }
   c.fillStyle = radial(
-   c, S * 0.34, S * 0.30, S * 0.62,
-   'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.02)', 'rgba(28,12,6,0.14)'
+   c, S * 0.36, S * 0.32, S * 0.50,
+   'rgba(255,250,242,0.08)', 'rgba(255,250,242,0.01)', 'rgba(28,12,6,0.11)'
   );
   c.fillRect(0, 0, S, S);
  } else {
@@ -215,11 +215,11 @@ function applyInnerDiy(baseInsideData, diy) {
   c.fillStyle = col;
   c.fillRect(0, 0, S, S);
 
-  // Silky glossy slime inner sheen gradient.
+  // Rich inner slime depth sheen without pale edge wash.
   c.globalAlpha = 1;
   c.fillStyle = radial(
-   c, S * 0.36, S * 0.31, S * 0.56,
-   'rgba(255,255,255,0.22)', 'rgba(255,255,255,0.04)', 'rgba(24,10,4,0.18)'
+   c, S * 0.37, S * 0.33, S * 0.48,
+   'rgba(255,250,242,0.10)', 'rgba(255,250,242,0.02)', 'rgba(24,10,4,0.14)'
   );
   c.fillRect(0, 0, S, S);
  }

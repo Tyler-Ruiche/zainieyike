@@ -7,6 +7,7 @@ function seriesIds(k){
 
 const CATALOG_SERIES = [
  { key: 'all', label: '全部', ids: () => Array.from({ length: items.length }, (_, i) => i) },
+ { key: 'diy', label: '我的DIY', ids: () => seriesIds('diy') },
  { key: 'second', label: '第二弹', ids: () => [...wave2Order] },
  { key: 'bakery', label: '甜品烘焙', ids: () => seriesIds('bakery') },
  { key: 'drinks', label: '茶饮冰品', ids: () => seriesIds('drinks') },
@@ -35,10 +36,72 @@ function registerExtraItems(list){
   recipes[s.id]={mode:s.mode,hit:s.hit,rub:s.rub,delay:s.delay||165,radius:s.radius||48,memory:s.memory??.38,flex:s.flex??.68,flow:s.flow??.65,tip:s.tip||s.prompt};
   extraMeta[s.id]=s;
   wave2Tags[s.id]=s.tag;
-  if(s.noPouch)noPouch.add(s.id);
-  if(s.unbaggable)unbaggable.add(s.id);
-  if(s.dark)darkItems.add(s.id);
+  if(s.noPouch)noPouch.add(s.id);else noPouch.delete(s.id);
+  if(s.unbaggable)unbaggable.add(s.id);else unbaggable.delete(s.id);
+  if(s.dark)darkItems.add(s.id);else darkItems.delete(s.id);
  }
+}
+
+function diyHex(raw,fallback='f2c98e'){
+ const m=String(raw||'').trim().replace(/^#/,'');
+ return /^[0-9a-fA-F]{6}$/.test(m)?m.toLowerCase():fallback;
+}
+function diyShift(hex,amt){
+ const h=diyHex(hex),r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
+ const t=amt>=0?255:0,f=abs(amt);
+ const c=v=>clamp(Math.round(v+(t-v)*f),0,255).toString(16).padStart(2,'0');
+ return '#'+c(r)+c(g)+c(b);
+}
+function diyLuma(hex){
+ const h=diyHex(hex);
+ return (parseInt(h.slice(0,2),16)*299+parseInt(h.slice(2,4),16)*587+parseInt(h.slice(4,6),16)*114)/1000;
+}
+function customShapeSpec(shapeKey){
+ const map={
+  round:['daifuku','custom-round'],
+  brick:['layeredBrick','custom-brick'],
+  donut:['tartBowl','custom-donut'],
+  heart:['ribbonBow','custom-heart'],
+  bear:['cuteFace','bear'],
+  crystal:['crystalCluster','custom-crystal']
+ };
+ return map[shapeKey]||map.round;
+}
+function customShellSpec(shellStyle){
+ if(shellStyle==='sugar')return {mode:'egg',hit:'ice',rub:'juice',tag:'糖衣',delay:145,texture:5};
+ if(shellStyle==='cookie')return {mode:'chicken',hit:'flake',rub:'crumb',tag:'脆皮',delay:165,texture:17};
+ return {mode:'egg',hit:'shell',rub:'cream',tag:'爆浆',delay:160,texture:10};
+}
+function registerCustomSlime(cfg={}){
+ const id=(typeof cfg.id==='number'&&cfg.id>=126)?Math.floor(cfg.id):max(126,items.length);
+ const name=(String(cfg.name||'我的史莱姆').trim()||'我的史莱姆').slice(0,10);
+ const shapeKey=cfg.shapeKey||'round';
+ const shellStyle=cfg.shellStyle||'wax';
+ const [shape,decor]=customShapeSpec(shapeKey);
+ const sh=customShellSpec(shellStyle);
+ const sHex=diyHex(cfg.shellHex,'f2c98e');
+ const fHex=diyHex(cfg.fillHex,'ff8db0');
+ const f2Hex=cfg.fillHex2?diyHex(cfg.fillHex2,''):'';
+ const vis=[0,1,2].includes(Number(cfg.viscosity))?Number(cfg.viscosity):1;
+ const bagged=!!cfg.bagged;
+ const dark=!!cfg.dark;
+ const sparkles=!!cfg.sparkles;
+ const prompt=shellStyle==='sugar'?'轻轻敲裂脆糖壳':shellStyle==='cookie'?'捏碎酥脆饼皮':'按开脆壳挤出内芯';
+ const tip=f2Hex?'双指揉开双色混馅':'慢慢拉开丝滑内芯';
+ const spec={
+  id,series:'diy',name,bagTitle:name,bagSubtitle:'CUSTOM DIY',bagStamp:sh.tag,tag:sh.tag,
+  prompt,tip,fill:fHex,fill2:f2Hex,shellHex:sHex,shapeKey,shellStyle,viscosity:vis,
+  bagged,thread:cfg.thread||'none',bubbles:[0,1,2].includes(Number(cfg.bubbles))?Number(cfg.bubbles):0,
+  mode:sh.mode,hit:sh.hit,rub:sh.rub,delay:sh.delay,radius:52,
+  memory:vis===2?.52:vis===0?.24:.38,flex:vis===2?.82:vis===0?.58:.72,flow:vis===2?.42:vis===0?1.25:.88,
+  noPouch:!bagged,unbaggable:false,dark,lightLabel:diyLuma(sHex)<142,marble:false,sparkles,
+  shape,decor,
+  colors:[diyShift(sHex,.34),'#'+sHex,diyShift(sHex,-.34),f2Hex?'#'+f2Hex:diyShift(sHex,-.48)],
+  innerColors:[diyShift(fHex,.3),'#'+fHex,f2Hex?'#'+f2Hex:diyShift(fHex,-.32)],
+  zoneStyle:'center',zoneCount:1,texture:sh.texture
+ };
+ registerExtraItems([spec]);
+ return id;
 }
 
 function extraSparkle(c,x,y,r,col='#ffffffea'){
@@ -88,7 +151,25 @@ function drawExtraFood(c,b,id){
   break;
  }
  case 'daifuku':{
-  if(d==='powder-sugar'){
+  if(d==='custom-round'){
+   if(s.dark)oval(c,216,218,162,152,radial(c,216,218,162,c0+'44',c1+'28','#00000000'));
+   shadow(c,18,16,5,'rgba(36,20,12,.38)');
+   oval(c,216,218,142,130,radial(c,172,162,196,c0,c1,c2));clearSh(c);
+   c.save();oval(c,216,218,142,130);c.clip();
+   if(s.shellStyle==='cookie'){
+    for(let i=0;i<110;i++)oval(c,range(92,340),range(102,334),range(2.2,6.4),range(1.6,4.8),pick([c0+'55',c2+'66',c3+'44']),null,0,range(0,TAU));
+    dust(c,216,218,128,150,[c0,c2,'#5c311088'],2.3);
+   }else if(s.shellStyle==='sugar'){
+    shine(c,168,154,56,22,.56,-.48);
+    shine(c,268,268,36,14,.22,-.52);
+    shape(c,[114,228,'Q',172,334,306,274],null,'rgba(255,255,255,.16)',7);
+   }else{
+    for(let i=0;i<240;i++)oval(c,range(84,348),range(96,340),range(.6,1.8),range(.6,1.8),pick([c0+'28',c2+'24']));
+    shine(c,166,158,52,24,.34,-.44);
+   }
+   if(s.sparkles)for(let i=0;i<12;i++)extraSparkle(c,range(118,314),range(122,310),range(4,10),'#ffffffd8');
+   c.restore();
+  }else if(d==='powder-sugar'){
    ball(c,216,218,140,128,[c0,c1,c2,'#6e3b10'],.22);
    // Cracked golden choux crown with piped cream peeking out
    shape(c,[138,176,'Q',180,142,216,158,'Q',252,138,292,182,'Q',248,212,216,204,'Q',178,218,138,176,'Z'],radial(c,206,176,82,'#fffef8','#fff2cb','#e0c796'));
@@ -119,7 +200,28 @@ function drawExtraFood(c,b,id){
   break;
  }
  case 'layeredBrick':{
-  if(d==='ocean-brick'){
+  if(d==='custom-brick'){
+   if(s.dark)oval(c,216,218,166,154,radial(c,216,218,166,c0+'44',c1+'28','#00000000'));
+   local(c,216,216,-.06,()=>{
+    shadow(c,16,15,5,'rgba(36,20,12,.4)');
+    rect(c,-126,-116,252,232,28,lin(c,-126,-116,126,116,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-126,-116,252,232,28,'#00000000');c.clip();
+    // Soft sculpted pillow bevel shading (zero harsh white stroke)
+    c.fillStyle=radial(c,-56,-56,192,'rgba(255,248,232,.18)','rgba(255,255,255,0)','rgba(28,14,8,.22)');
+    c.fillRect(-130,-120,260,240);
+    if(s.shellStyle==='cookie'){
+     dust(c,0,0,126,180,[c0,c2,'#5c311088'],2.6);
+     for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)rect(c,i*46-14,j*42-12,28,24,6,'rgba(0,0,0,.08)','rgba(255,245,220,.14)',1.2);
+    }else if(s.shellStyle==='sugar'){
+     shine(c,-52,-54,68,24,.5,-.32);
+     shape(c,[-110,58,'Q',0,96,110,48],null,'rgba(255,255,255,.16)',8);
+    }else{
+     shine(c,-48,-52,60,22,.32,-.32);
+    }
+    if(s.sparkles)for(let i=0;i<12;i++)extraSparkle(c,range(-96,96),range(-88,88),range(4,10),'#ffffffd8');
+    c.restore();
+   });
+  }else if(d==='ocean-brick'){
    local(c,216,216,-.08,()=>{
     shadow(c,16,15,5,'rgba(16,58,76,.42)');
     rect(c,-126,-118,252,236,24,lin(c,-126,-118,126,118,c0,c1,c2));clearSh(c);
@@ -273,7 +375,20 @@ function drawExtraFood(c,b,id){
   break;
  }
  case 'tartBowl':{
-  if(d==='moon-shell'){
+  if(d==='custom-donut'){
+   if(s.dark)oval(c,216,218,168,160,radial(c,216,218,168,c0+'44',c1+'28','#00000000'));
+   shadow(c,18,16,5,'rgba(36,20,12,.4)');
+   oval(c,216,218,144,138,radial(c,172,168,196,c0,c1,c2));clearSh(c);
+   c.save();c.globalCompositeOperation='destination-out';oval(c,216,218,46,44,'#fff');c.restore();
+   c.save();oval(c,216,218,144,138);c.clip();
+   // Subtle dual-tone glaze drizzle swirl matching inner accent
+   const acc=s.fill2?'#'+s.fill2:c3;
+   for(let j=-2;j<=2;j++)shape(c,[80,148+j*42,'Q',216,184+j*38,352,254+j*32],null,acc+'66',4.2);
+   if(s.shellStyle==='cookie')dust(c,216,218,136,150,[c0,c2,'#5c311088'],2.4);
+   else shine(c,172,150,58,18,s.shellStyle==='sugar'?.56:.34,-.48);
+   if(s.sparkles)for(let i=0;i<12;i++){let a=TAU*i/12,rr=range(76,120);extraSparkle(c,216+cos(a)*rr,218+sin(a)*rr,range(4,9),'#ffffffd8')}
+   c.restore();
+  }else if(d==='moon-shell'){
    // Bioluminescent fluted scallop seashell cradling glowing moon pearl
    oval(c,216,222,162,148,radial(c,216,214,162,'#7ef7fa44','#b08cff30','#00000000'));
    shadow(c,14,14,4,'rgba(12,18,48,.52)');
@@ -620,6 +735,17 @@ function drawExtraFood(c,b,id){
     extraSparkle(c,-96,-54,9,'#ffffffea');extraSparkle(c,-72,72,7,'#ffffffdd');
    });
    oval(c,216,216,10,56,'#211438','#8ef7ff',1.5);
+  }else if(d==='custom-heart'){
+   if(s.dark)oval(c,216,218,166,156,radial(c,216,218,166,c0+'48',c1+'2a','#00000000'));
+   shadow(c,16,15,5,'rgba(44,18,28,.38)');
+   let ht=[216,138,'C',172,70,74,106,86,196,'C',98,274,174,316,216,356,'C',258,316,334,274,346,196,'C',358,106,260,70,216,138,'Z'];
+   shape(c,ht,radial(c,174,158,202,c0,c1,c2));clearSh(c);
+   c.save();path(c,ht);c.clip();
+   if(s.shellStyle==='cookie')dust(c,216,216,138,140,[c0,c2,'#5c311077'],2.4);
+   else shine(c,152,158,42,18,s.shellStyle==='sugar'?.58:.36,-.52);
+   c.fillStyle=lin(c,100,100,320,340,'rgba(255,250,242,.14)','rgba(255,255,255,0)','rgba(32,12,24,.22)');c.fillRect(60,80,310,300);
+   if(s.sparkles)for(let i=0;i<12;i++)extraSparkle(c,range(118,314),range(134,300),range(4,10),'#ffffffd8');
+   c.restore();
   }else if(d==='rose-heart'){
    shadow(c,16,15,5,'rgba(84,22,46,.38)');
    let ht=[216,138,'C',172,70,74,106,86,196,'C',98,274,174,316,216,356,'C',258,316,334,274,346,196,'C',358,106,260,70,216,138,'Z'];
@@ -641,6 +767,19 @@ function drawExtraFood(c,b,id){
   break;
  }
  case 'crystalCluster':{
+  if(d==='custom-crystal'){
+   if(s.dark)oval(c,216,216,166,154,radial(c,216,216,166,c0+'48',c1+'28','#00000000'));
+   const acc=s.fill2?'#'+s.fill2:c3;
+   const shards=[[-96,246,-132,128,-54,218,c2],[-52,258,-72,88,6,232,c1],[6,264,0,62,64,232,c0],[52,258,76,94,108,236,c1],[94,252,138,142,118,256,acc]];
+   for(let [x1,y1,tx,ty,x2,y2,col] of shards){
+    shadow(c,10,10,3,'rgba(18,16,42,.34)');
+    shape(c,[216+x1,y1,216+tx,ty,216+x2,y2,216+(x1+x2)/2,y2+68,'Z'],lin(c,216+tx,ty,216+x2,y2+68,c0,col,c2));clearSh(c);
+    shape(c,[216+tx,ty,216+x1*.6+x2*.4,y1-8,216+x1,y1,'Z'],'rgba(255,255,255,.28)');
+    shape(c,[216+tx,ty,216+(x1+x2)/2,y2+68,216+x2,y2,'Z'],'rgba(18,12,32,.18)');
+   }
+   if(s.sparkles)for(let i=0;i<12;i++)extraSparkle(c,range(118,314),range(96,288),range(4,10),'#ffffffd8');
+   break;
+  }
   if(s.dark)oval(c,216,216,164,152,radial(c,216,216,164,c0+'4a',c1+'28','#00000000'));
   const shards=[[-96,246,-132,128,-54,218,c2],[-52,258,-72,88,6,232,c1],[6,264,0,62,64,232,c0],[52,258,76,94,108,236,c1],[94,252,138,142,118,256,c3]];
   for(let [x1,y1,tx,ty,x2,y2,col] of shards){
@@ -781,7 +920,20 @@ function drawExtraInterior(id){
  const pal=(s&&s.innerColors)||['#fff4db','#f1d6ad','#9f744a'];
  c.fillStyle=radial(c,184,154,230,...pal);c.fillRect(0,0,S,S);
  if(s){
-  for(let i=0;i<6;i++)shape(c,[74,116+i*40,'Q',216,148+i*34,358,108+i*42],null,i%2?'#ffffff44':'#00000018',12);
+  if(s.fill2){
+   // Lush dual-tone marbled slime swirl
+   const cB='#'+s.fill2,cA='#'+s.fill;
+   for(let i=0;i<7;i++){
+    let y=64+i*54;
+    shape(c,[24,y,'C',144,y-48,268,y+52,408,y-24],null,i%2?cB+'cc':cA+'bb',28);
+   }
+   for(let i=0;i<5;i++){
+    let y=88+i*66;
+    shape(c,[32,y,'Q',216,y+(i%2?42:-38),400,y+12],null,'rgba(255,255,255,.22)',10);
+   }
+  }else{
+   for(let i=0;i<6;i++)shape(c,[74,116+i*40,'Q',216,148+i*34,358,108+i*42],null,i%2?'#ffffff44':'#00000018',12);
+  }
   if(s.sparkles){
    dust(c,216,216,158,160,['#7ef6ff','#ff9ed8','#e3c4ff','#fff8bd'],3.4);
    for(let i=0;i<22;i++)extraSparkle(c,range(88,344),range(96,336),range(5,14),pick(['#ffffffea','#a8ffffdd','#ffc8ebdd']));
@@ -795,4 +947,71 @@ function drawExtraInterior(id){
  const d=c.getImageData(0,0,S,S).data;
  if(a.el.dispose)a.el.dispose();
  return d;
+}
+
+function renderCustomPreview(canvas,cfg={}){
+ if(!canvas||!canvas.getContext)return;
+ const c=canvas.getContext('2d'),w=canvas.width||320,h=canvas.height||320,sc=min(w,h)/S;
+ const prevSeed=seed,prevD=D,tempId=9999,prevMeta=extraMeta[tempId];
+ seed=7731;D=1;
+ try{
+  const sHex=diyHex(cfg.shellHex,'f2c98e'),fHex=diyHex(cfg.fillHex,'ff8db0'),f2Hex=cfg.fillHex2?diyHex(cfg.fillHex2,''):'';
+  const [shapeName,decor]=customShapeSpec(cfg.shapeKey||'round');
+  const sh=customShellSpec(cfg.shellStyle||'wax');
+  const dark=!!cfg.dark,sparkles=!!cfg.sparkles,bagged=!!cfg.bagged;
+  extraMeta[tempId]={
+   id:tempId,series:'diy',shape:shapeName,decor,shellStyle:cfg.shellStyle||'wax',
+   fill:fHex,fill2:f2Hex,shellHex:sHex,dark,sparkles,bagged,
+   colors:[diyShift(sHex,.34),'#'+sHex,diyShift(sHex,-.34),f2Hex?'#'+f2Hex:diyShift(sHex,-.48)],
+   innerColors:[diyShift(fHex,.3),'#'+fHex,f2Hex?'#'+f2Hex:diyShift(fHex,-.32)],
+   texture:sh.texture
+  };
+  c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);
+  // Warm studio or dark bioluminescent preview backdrop
+  c.fillStyle=dark?radial(c,w*.5,h*.46,w*.72,'#263452','#151c2e','#0e1320'):radial(c,w*.42,h*.36,w*.76,'#f6ece0','#e8d5bf','#d4bc9f');
+  c.fillRect(0,0,w,h);
+  c.scale(sc,sc);
+  // Draw shell onto scratch canvas so photo shellImg masks cleanly with source-atop
+  if(typeof makeCanvas==='function'){
+   const tmp=layer(1);
+   drawExtraFood(tmp.c,c,tempId);
+   if(cfg.shellImg){
+    tmp.c.save();tmp.c.globalCompositeOperation='source-atop';
+    tmp.c.drawImage(cfg.shellImg,0,0,S,S);
+    tmp.c.fillStyle=radial(tmp.c,156,142,240,'rgba(255,250,235,.18)','rgba(255,255,255,0)','rgba(28,14,8,.26)');
+    tmp.c.fillRect(0,0,S,S);
+    tmp.c.restore();
+   }
+   c.drawImage(tmp.el,0,0,S,S);
+   if(tmp.el.dispose)tmp.el.dispose();
+  }else{
+   drawExtraFood(c,c,tempId);
+  }
+  // Dual-tone inner slime peek badge bottom-right so players preview shell + inner simultaneously
+  const px=312,py=308,pr=56;
+  shadow(c,8,8,2,'rgba(22,12,8,.34)');
+  oval(c,px,py,pr+5,pr+5,dark?'#202a40':'#fffaf2');clearSh(c);
+  c.save();oval(c,px,py,pr,pr,'#'+fHex);c.clip();
+  if(cfg.innerImg){
+   c.drawImage(cfg.innerImg,px-pr,py-pr,pr*2,pr*2);
+  }else{
+   c.fillStyle=radial(c,px-16,py-16,pr*1.5,diyShift(fHex,.3),'#'+fHex,f2Hex?'#'+f2Hex:diyShift(fHex,-.32));
+   c.fillRect(px-pr,py-pr,pr*2,pr*2);
+   if(f2Hex){
+    for(let i=-1;i<=1;i++)shape(c,[px-pr,py+i*22,'Q',px,py+i*22+(i%2?20:-18),px+pr,py+i*22-6],null,'#'+f2Hex+'dd',18);
+   }
+  }
+  shine(c,px-18,py-20,22,10,.55,-.55);
+  c.restore();
+  // Translucent pouch hint + thread when bagged
+  if(bagged){
+   rect(c,32,32,368,368,26,'rgba(255,255,255,.06)','rgba(255,255,255,.68)',3);
+   if(typeof drawSealThread==='function'&&cfg.thread&&cfg.thread!=='none')drawSealThread(c,cfg.thread);
+  }
+  if(sparkles)for(let [kx,ky,kr] of [[104,108,11],[328,118,9],[112,318,8],[266,94,7]])extraSparkle(c,kx,ky,kr,'#ffffffea');
+  c.restore();
+ }finally{
+  seed=prevSeed;D=prevD;
+  if(prevMeta)extraMeta[tempId]=prevMeta;else delete extraMeta[tempId];
+ }
 }

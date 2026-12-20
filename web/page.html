@@ -16,6 +16,7 @@
 <symbol id="dual" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.6"/><circle cx="16" cy="12" r="3.6"/><path d="M4 6 2 8l2 2M20 6l2 2-2 2" stroke-width="1.8"/></symbol>
 <symbol id="shaker" viewBox="0 0 24 24"><path d="M8 9h8l1.2 10.2A1.8 1.8 0 0 1 15.4 21H8.6a1.8 1.8 0 0 1-1.8-1.8L8 9Z"/><path d="M7.5 9a4.5 4.5 0 0 1 9 0"/><circle cx="10.5" cy="15.5" r=".7" fill="currentColor" stroke="none"/><circle cx="13.8" cy="14" r=".7" fill="currentColor" stroke="none"/><circle cx="12.2" cy="17.8" r=".7" fill="currentColor" stroke="none"/></symbol>
 <symbol id="diy" viewBox="0 0 24 24"><path d="M12 3.5C8.5 8.2 6 11.4 6 14.5a6 6 0 0 0 12 0c0-3.1-2.5-6.3-6-11Z"/><circle cx="10.2" cy="15.2" r="1.1" fill="currentColor" stroke="none"/><path d="M14 12.5a2.6 2.6 0 0 1 1 2.4" stroke-width="1.8"/></symbol>
+<symbol id="make" viewBox="0 0 24 24"><path d="M12 3.5l1.6 4.8 4.9 1.6-4.9 1.6-1.6 4.8-1.6-4.8-4.9-1.6 4.9-1.6L12 3.5Z"/><path d="M18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" stroke="#b34831" stroke-width="1.6"/></symbol>
 </svg>
 <main>
 <section id="play">
@@ -48,6 +49,7 @@
 <button id="dualBtn" type="button" aria-pressed="false"><svg><use href="#dual"/></svg><span>双指</span></button>
 <button id="topBtn" type="button" aria-pressed="false"><svg><use href="#shaker"/></svg><span>加小料</span></button>
 <button id="diyBtn" type="button"><svg><use href="#diy"/></svg><span>调馅</span></button>
+<button id="makeBtn" type="button"><svg><use href="#make"/></svg><span>DIY</span></button>
 </div>
 <footer>
 <button id="reset" type="button"><svg><use href="#undo"/></svg>重捏</button>
@@ -65,32 +67,16 @@
 </section>
 </main>
 <dialog id="settings" tabindex="-1">
-<h2>手感 · DIY工坊</h2>
+<h2>手感 · 调馅</h2>
 <div class="diy-section">
-<div class="opt-head">外层脆皮 DIY</div>
-<div class="diy-upload-row">
-<button id="shellPick" class="diy-btn" type="button">导入脆皮图片</button>
-<input id="shellFile" type="file" accept="image/*" hidden>
-<img id="shellPrev" class="diy-prev" alt="脆皮预览" hidden>
-<button id="shellReset" class="diy-reset" type="button">恢复原皮</button>
-</div>
-<div class="diy-color-row">
-<div id="shellSwatches" class="swatches" role="group" aria-label="脆皮配色"></div>
-<label class="color-pick"><span>自选</span><input id="shellColor" type="color" value="#e8c59e"></label>
-</div>
-</div>
-<div class="diy-section">
-<div class="opt-head">内部史莱姆 DIY</div>
-<div class="diy-upload-row">
-<button id="innerPick" class="diy-btn" type="button">导入内芯图片</button>
-<input id="innerFile" type="file" accept="image/*" hidden>
-<img id="innerPrev" class="diy-prev" alt="内芯预览" hidden>
-<button id="swirlBtn" class="diy-swirl" type="button">挤入混色</button>
-<button id="innerReset" class="diy-reset" type="button">恢复原馅</button>
-</div>
+<div class="opt-head">调馅配色</div>
 <div class="diy-color-row">
 <div id="fills" class="swatches" role="group" aria-label="调馅颜色"></div>
 <label class="color-pick"><span>自选</span><input id="innerColor" type="color" value="#f4a21d"></label>
+</div>
+<div class="diy-action-row">
+<button id="swirlBtn" class="diy-swirl" type="button">挤入混色</button>
+<button id="innerReset" class="diy-reset" type="button">恢复原馅</button>
 </div>
 <div class="opt-line compact"><span>史莱姆稠度</span><div id="viscosity" class="seg" role="group" aria-label="史莱姆稠度"></div></div>
 </div>
@@ -100,6 +86,71 @@
 <div class="opt-block"><div class="opt-head">气泡</div><div id="bubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
 <p id="support"></p>
 <button id="done" type="button">完成</button>
+</dialog>
+<dialog id="diyStudio" tabindex="-1">
+<div class="studio-head">
+<h2>DIY 自己的史莱姆</h2>
+<button id="studioClose" class="studio-x" type="button" aria-label="关闭">×</button>
+</div>
+<div class="studio-preview-wrap" id="studioPreviewWrap">
+<canvas id="diyPreview" width="320" height="320" aria-label="自制史莱姆预览"></canvas>
+</div>
+<div class="studio-name-row">
+<label class="opt-head" for="diyName">起个名字</label>
+<input id="diyName" type="text" maxlength="10" placeholder="例如：草莓脆皮泥">
+</div>
+<div class="diy-section">
+<div class="opt-head">造型</div>
+<div id="studioShapes" class="chips" role="group" aria-label="造型"></div>
+</div>
+<div class="diy-section">
+<div class="opt-head">外层脆皮</div>
+<div class="diy-upload-row">
+<button id="studioShellPick" class="diy-btn" type="button">导入脆皮图片</button>
+<input id="studioShellFile" type="file" accept="image/*" hidden>
+<img id="studioShellPrev" class="diy-prev" alt="脆皮预览" hidden>
+<button id="studioShellClear" class="diy-reset" type="button">清除图片</button>
+</div>
+<div class="diy-color-row">
+<div id="studioShellSwatches" class="swatches" role="group" aria-label="脆皮色卡"></div>
+<label class="color-pick"><span>自选</span><input id="studioShellColor" type="color" value="#f49bb2"></label>
+</div>
+<div class="opt-line compact"><span>质感</span><div id="studioShellStyles" class="seg" role="group" aria-label="脆皮质感"></div></div>
+</div>
+<div class="diy-section">
+<div class="opt-head">内部史莱姆</div>
+<div class="diy-upload-row">
+<button id="studioInnerPick" class="diy-btn" type="button">导入内芯图片</button>
+<input id="studioInnerFile" type="file" accept="image/*" hidden>
+<img id="studioInnerPrev" class="diy-prev" alt="内芯预览" hidden>
+<button id="studioInnerClear" class="diy-reset" type="button">清除图片</button>
+</div>
+<div class="diy-color-row">
+<span class="mini-lbl">主色</span>
+<div id="studioFillSwatches" class="swatches" role="group" aria-label="内芯主色"></div>
+<label class="color-pick"><span>自选</span><input id="studioFillColor" type="color" value="#ffe08a"></label>
+</div>
+<div class="diy-color-row sub-row">
+<span class="mini-lbl">辅色</span>
+<div id="studioFill2Swatches" class="swatches" role="group" aria-label="内芯辅色"></div>
+<label class="color-pick"><span>自选</span><input id="studioFill2Color" type="color" value="#f47b96"></label>
+</div>
+<div class="opt-line compact"><span>稠度</span><div id="studioViscosity" class="seg" role="group" aria-label="史莱姆稠度"></div></div>
+</div>
+<div class="diy-section">
+<div class="opt-head">包装与特效</div>
+<div class="studio-toggles">
+<button id="studioBagToggle" class="chip-btn" type="button" aria-pressed="false">套袋</button>
+<button id="studioDarkToggle" class="chip-btn" type="button" aria-pressed="false">夜光</button>
+<button id="studioSparkToggle" class="chip-btn" type="button" aria-pressed="true">星闪</button>
+</div>
+<div class="opt-block compact-block"><div class="opt-head">换线</div><div id="studioThreads" class="chips" role="group" aria-label="封口线"></div></div>
+<div class="opt-line compact"><span>气泡</span><div id="studioBubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
+</div>
+<div class="studio-foot">
+<button id="studioCancel" class="studio-cancel" type="button">取消</button>
+<button id="studioSave" class="studio-save" type="button">做好了 · 开捏</button>
+</div>
 </dialog>
 <output hidden id="toast"></output>
 <script>

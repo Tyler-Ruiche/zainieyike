@@ -12,7 +12,12 @@ function sampleInitialParcelRgb(x,y,explicitRgb){
  if(explicitRgb&&explicitRgb.length>=3){
   return [clamp(explicitRgb[0]+range(-4,4),0,255),clamp(explicitRgb[1]+range(-4,4),0,255),clamp(explicitRgb[2]+range(-4,4),0,255)]
  }
+ let meta=(typeof getMeta==='function')?getMeta(index):(typeof extraMeta!=='undefined'&&extraMeta[index])||null;
  let [fr,fg,fb]=fill||[244,162,29];
+ if(meta&&meta.series==='diy'&&meta.fill2&&rand()<.5&&typeof hexToRgb==='function'){
+  [fr,fg,fb]=hexToRgb(meta.fill2);
+  return [clamp(fr+range(-6,6),0,255),clamp(fg+range(-6,6),0,255),clamp(fb+range(-6,6),0,255)]
+ }
  if(inside){
   let u=(clamp(floor(y),0,S-1)*S+clamp(floor(x),0,S-1))*4;
   let rich=['bar','mint','crab','rice','taro','chicken','camera','jelly'].includes(mode)||(typeof darkItems!=='undefined'&&darkItems.has(index));

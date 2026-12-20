@@ -12,6 +12,7 @@ function seriesList(){
  if(typeof CATALOG_SERIES!=='undefined'&&Array.isArray(CATALOG_SERIES))return CATALOG_SERIES;
  return [
   {key:'all',label:'全部',ids:()=>Array.from({length:items.length},(_,i)=>i)},
+  {key:'diy',label:'我的DIY',ids:()=>[]},
   {key:'second',label:'第二弹',ids:()=>getWave2Order()},
   {key:'crispy',label:'脆皮',ids:()=>[0,1,2,3,4,5]},
   {key:'creamy',label:'奶糯',ids:()=>[6,7,8,9,10,11]},
@@ -26,15 +27,6 @@ function getItemSeries(id){
  if(id>=24&&id<42)return list.find(s=>s.key==='second')||list[0];
  if(id<24){const k=['crispy','creamy','fruity','mix'][floor(id/6)];return list.find(s=>s.key===k)||list[0]}
  return list[0]
-}
-function getSeriesStarters(){
- const starters=[];
- for(let s of seriesList()){
-  if(s.key==='all')continue;
-  const ids=resolveIds(s);
-  if(ids.length)starters.push(ids[0])
- }
- return starters.length?starters:[32,0]
 }
 function background(force=false){
  let dark=isDarkItem(index);
@@ -253,6 +245,7 @@ $('dualBtn').onclick=()=>{
  notify(dualMode?'双指模式已开启 · 单指可镜像拉捏':'双指模式已关闭')
 };
 $('diyBtn').onclick=()=>settings();
+$('makeBtn').onclick=()=>openStudio();
 let longTimer,held=false;
 function showLevel(){
  $('buzz').setAttribute('aria-pressed',String(!!level));
@@ -267,15 +260,8 @@ $('buzz').onclick=()=>{
  setLevel(level?0:2);
  notify(level?(typeof getHapticStatusText==='function'?getHapticStatusText():'通用体感震动已开启'):'震动已关闭 · 长按调整手感')
 };
-const shellOptions=[
- ['原色','','conic-gradient(#e8c59e,#d2a679,#f2dec4,#c89868,#e8c59e)'],
- ['奶白','f5ede0','#f5ede0'],
- ['草莓粉','f49bb2','#f49bb2'],
- ['薄荷青','8dd7c7','#8dd7c7'],
- ['焦糖金','d99546','#d99546'],
- ['香芋紫','b89be6','#b89be6'],
- ['暗夜黑','3d3740','#3d3740']
-];
+
+/* Shared Options */
 const fillOptions=[
  ['原味','','conic-gradient(#f5e6c8,#e8c59e,#f7efe0,#d7b28c,#f5e6c8)'],
  ['蛋黄','f4a21d','#f4a21d'],
@@ -283,6 +269,22 @@ const fillOptions=[
  ['芋泥','a984d9','#a984d9'],
  ['抹茶','6dc79a','#6dc79a'],
  ['焦糖','d8853a','#d8853a'],
+ ['星空','6ee7f7','linear-gradient(135deg,#2a2159,#6d55b8,#6ee7f7)']
+];
+const shellColorPresets=[
+ ['草莓粉','f49bb2','#f49bb2'],
+ ['奶白','f5ede0','#f5ede0'],
+ ['薄荷青','8dd7c7','#8dd7c7'],
+ ['焦糖金','d99546','#d99546'],
+ ['香芋紫','b89be6','#b89be6'],
+ ['暗夜黑','3d3740','#3d3740']
+];
+const fill2Presets=[
+ ['无','','conic-gradient(#e7e1d6,#d1c7b8,#f3eee5,#d1c7b8)'],
+ ['草莓','f47b96','#f47b96'],
+ ['蛋黄','f4a21d','#f4a21d'],
+ ['抹茶','6dc79a','#6dc79a'],
+ ['芋泥','a984d9','#a984d9'],
  ['星空','6ee7f7','linear-gradient(135deg,#2a2159,#6d55b8,#6ee7f7)']
 ];
 const viscosityOptions=[['稀流心',0],['丝滑稠',1],['厚拉丝',2]];
@@ -295,13 +297,8 @@ const threadOptions=[
  ['金线','gold','linear-gradient(90deg,#c9972c,#ffe99f,#c9972c)']
 ];
 const bubbleOptions=[['关',0],['微泡',1],['爆气',2]];
-const shellBtns=shellOptions.map(([name,hex,swatch])=>{
- let b=document.createElement('button');b.type='button';b.className='swatch-btn';
- let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
- b.append(dot,name);
- b.onclick=()=>{applyDiy({shellHex:hex});write('shellHex',hex);showDiy();notify('已换脆皮 · '+name)};
- $('shellSwatches').append(b);return [hex,b]
-});
+
+/* Clean 调馅 & 手感 Dialog (NO shell DIY / NO image upload) */
 const fillBtns=fillOptions.map(([name,hex,swatch])=>{
  let b=document.createElement('button');b.type='button';b.className='swatch-btn';
  let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
@@ -326,28 +323,6 @@ const bubbleBtns=bubbleOptions.map(([name,val])=>{
  b.onclick=()=>{applyDiy({bubbles:val});write('bubbles',val);showDiy()};
  $('bubbles').append(b);return [val,b]
 });
-$('shellPick').onclick=()=>$('shellFile').click();
-$('shellFile').onchange=e=>{
- const file=e.target.files&&e.target.files[0];e.target.value='';
- if(!file||typeof loadImageToCanvas!=='function')return;
- loadImageToCanvas(file,S*2,(cv,url)=>{
-  if(!cv){notify('图片读取失败');return}
-  applyDiy({shellImg:cv});
-  $('shellPrev').src=url||'';$('shellPrev').hidden=!url;
-  notify('已导入脆皮图片')
- })
-};
-$('innerPick').onclick=()=>$('innerFile').click();
-$('innerFile').onchange=e=>{
- const file=e.target.files&&e.target.files[0];e.target.value='';
- if(!file||typeof loadImageToCanvas!=='function')return;
- loadImageToCanvas(file,S,(cv,url)=>{
-  if(!cv){notify('图片读取失败');return}
-  applyDiy({innerImg:cv});
-  $('innerPrev').src=url||'';$('innerPrev').hidden=!url;
-  notify('已导入内芯图片')
- })
-};
 $('swirlBtn').onclick=()=>{
  const raw=(typeof diyState!=='undefined'&&diyState.fillHex)||$('innerColor').value||'';
  const hex=raw.replace(/^#/,'');
@@ -355,19 +330,9 @@ $('swirlBtn').onclick=()=>{
  redraw(Date.now());wake();
  notify('已挤入一勺新颜色，去揉匀混色吧！')
 };
-$('shellReset').onclick=()=>{
- applyDiy({shellImg:null,shellHex:''});
- $('shellPrev').removeAttribute('src');$('shellPrev').hidden=true;
- write('shellHex','');showDiy();notify('已恢复原皮')
-};
 $('innerReset').onclick=()=>{
- applyDiy({innerImg:null,fillHex:''});
- $('innerPrev').removeAttribute('src');$('innerPrev').hidden=true;
+ applyDiy({fillHex:''});
  write('fillHex','');showDiy();notify('已恢复原馅')
-};
-$('shellColor').oninput=e=>{
- const hex=e.target.value.replace(/^#/,'').toLowerCase();
- applyDiy({shellHex:hex});write('shellHex',hex);showDiy()
 };
 $('innerColor').oninput=e=>{
  const hex=e.target.value.replace(/^#/,'').toLowerCase();
@@ -378,23 +343,18 @@ function applyDiy(patch){
 }
 function isHex6(s){return typeof s==='string'&&/^[0-9a-fA-F]{6}$/.test(s)}
 function showDiy(){
- const st=typeof diyState!=='undefined'?diyState:{fillHex:'',shellHex:'',shellImg:null,innerImg:null,viscosity:1,thread:'none',bubbles:0};
- const sHex=(st.shellHex||'').toLowerCase(),fHex=(st.fillHex||'').toLowerCase(),vis=st.viscosity===0||st.viscosity===2?st.viscosity:1;
- for(let [hex,b] of shellBtns){const on=sHex===hex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ const st=typeof diyState!=='undefined'?diyState:{fillHex:'',viscosity:1,thread:'none',bubbles:0};
+ const fHex=(st.fillHex||'').toLowerCase(),vis=st.viscosity===0||st.viscosity===2?st.viscosity:1;
  for(let [hex,b] of fillBtns){const on=fHex===hex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
  for(let [val,b] of viscosityBtns){const on=vis===val;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
  for(let [val,b] of threadBtns){const on=(st.thread||'none')===val;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
  for(let [val,b] of bubbleBtns){const on=(st.bubbles||0)===val;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
- if(isHex6(sHex))$('shellColor').value='#'+sHex;
- if(isHex6(fHex))$('innerColor').value='#'+fHex;
- if(!st.shellImg)$('shellPrev').hidden=true;
- if(!st.innerImg)$('innerPrev').hidden=true
+ if(isHex6(fHex))$('innerColor').value='#'+fHex
 }
 function restoreDiy(){
- const fillHex=read('fillHex'),shellHex=read('shellHex'),visRaw=read('viscosity'),thread=read('thread'),bubblesRaw=read('bubbles');
+ const fillHex=read('fillHex'),visRaw=read('viscosity'),thread=read('thread'),bubblesRaw=read('bubbles');
  const patch={viscosity:1};
  if(fillHex!==undefined&&fillHex!==null&&(fillHex===''||isHex6(fillHex)))patch.fillHex=fillHex.toLowerCase();
- if(shellHex!==undefined&&shellHex!==null&&(shellHex===''||isHex6(shellHex)))patch.shellHex=shellHex.toLowerCase();
  if(visRaw!==undefined&&visRaw!==null&&visRaw!==''){const v=Number(visRaw);if([0,1,2].includes(v))patch.viscosity=v}
  if(thread!==undefined&&thread!==null&&threadOptions.some(o=>o[1]===thread))patch.thread=thread;
  if(bubblesRaw!==undefined&&bubblesRaw!==null&&bubblesRaw!==''){const b=Number(bubblesRaw);if([0,1,2].includes(b))patch.bubbles=b}
@@ -422,7 +382,203 @@ for(let [i,name] of ['关','轻柔','标准','强烈'].entries()){
  let b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>setLevel(i);$('strengths').append(b)
 }
 
-/* Scalable 126-item Catalog with Search, Random Picker, and Lazy WebP Thumbnails */
+/* Standalone DIY 自己的史莱姆 Studio */
+let savedCustom=[];
+const studioState={
+ name:'',shapeKey:'round',shellHex:'f49bb2',shellStyle:'sugar',
+ fillHex:'ffe08a',fillHex2:'f47b96',viscosity:1,
+ bagged:false,thread:'none',bubbles:0,sparkles:true,dark:false,
+ shellImg:null,innerImg:null
+};
+const studioShapeOpts=[['圆卵','round'],['方砖','brick'],['甜甜圈','donut'],['爱心','heart'],['小熊','bear'],['水晶','crystal']];
+const studioStyleOpts=[['薄糖壳','sugar'],['酥脆饼','cookie'],['厚蜡壳','wax']];
+const studioFillPresets=fillOptions.filter(o=>o[1]!=='');
+const studioShapeBtns=studioShapeOpts.map(([label,key])=>{
+ let b=document.createElement('button');b.type='button';b.className='chip-btn';b.textContent=label;
+ b.onclick=()=>{studioState.shapeKey=key;syncStudioUi()};
+ $('studioShapes').append(b);return [key,b]
+});
+const studioStyleBtns=studioStyleOpts.map(([label,key])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{studioState.shellStyle=key;syncStudioUi()};
+ $('studioShellStyles').append(b);return [key,b]
+});
+const studioShellBtns=shellColorPresets.map(([label,hex,swatch])=>{
+ let b=document.createElement('button');b.type='button';b.className='swatch-btn';
+ let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
+ b.append(dot,label);
+ b.onclick=()=>{studioState.shellHex=hex;syncStudioUi()};
+ $('studioShellSwatches').append(b);return [hex,b]
+});
+const studioFillBtns=studioFillPresets.map(([label,hex,swatch])=>{
+ let b=document.createElement('button');b.type='button';b.className='swatch-btn';
+ let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
+ b.append(dot,label);
+ b.onclick=()=>{studioState.fillHex=hex;syncStudioUi()};
+ $('studioFillSwatches').append(b);return [hex,b]
+});
+const studioFill2Btns=fill2Presets.map(([label,hex,swatch])=>{
+ let b=document.createElement('button');b.type='button';b.className='swatch-btn';
+ let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
+ b.append(dot,label);
+ b.onclick=()=>{studioState.fillHex2=hex;syncStudioUi()};
+ $('studioFill2Swatches').append(b);return [hex,b]
+});
+const studioVisBtns=viscosityOptions.map(([label,val])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{studioState.viscosity=val;syncStudioUi()};
+ $('studioViscosity').append(b);return [val,b]
+});
+const studioThreadBtns=threadOptions.map(([label,val,bg])=>{
+ let b=document.createElement('button');b.type='button';b.className='chip-btn';
+ if(val!=='none'){let line=document.createElement('span');line.className='chip-line';line.style.background=bg;b.append(line)}
+ b.append(label);
+ b.onclick=()=>{studioState.thread=val;syncStudioUi()};
+ $('studioThreads').append(b);return [val,b]
+});
+const studioBubbleBtns=bubbleOptions.map(([label,val])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{studioState.bubbles=val;syncStudioUi()};
+ $('studioBubbles').append(b);return [val,b]
+});
+function drawStudioPreview(){
+ const cv=$('diyPreview');
+ $('studioPreviewWrap').classList.toggle('is-dark',studioState.dark);
+ if(typeof renderCustomPreview==='function'){
+  try{renderCustomPreview(cv,studioState);return}catch(_){}
+ }
+ const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+ c.fillStyle='#'+(studioState.shellHex||'f49bb2');
+ c.beginPath();c.arc(cv.width/2,cv.height/2,cv.width*.34,0,TAU);c.fill()
+}
+function syncStudioUi(){
+ $('diyName').value=studioState.name;
+ for(let [k,b] of studioShapeBtns){const on=studioState.shapeKey===k;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [k,b] of studioStyleBtns){const on=studioState.shellStyle===k;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [h,b] of studioShellBtns){const on=studioState.shellHex.toLowerCase()===h;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [h,b] of studioFillBtns){const on=studioState.fillHex.toLowerCase()===h;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [h,b] of studioFill2Btns){const on=(studioState.fillHex2||'').toLowerCase()===h;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [v,b] of studioVisBtns){const on=studioState.viscosity===v;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [v,b] of studioThreadBtns){const on=studioState.thread===v;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [v,b] of studioBubbleBtns){const on=studioState.bubbles===v;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ if(isHex6(studioState.shellHex))$('studioShellColor').value='#'+studioState.shellHex;
+ if(isHex6(studioState.fillHex))$('studioFillColor').value='#'+studioState.fillHex;
+ if(isHex6(studioState.fillHex2))$('studioFill2Color').value='#'+studioState.fillHex2;
+ $('studioBagToggle').setAttribute('aria-pressed',String(studioState.bagged));
+ $('studioBagToggle').classList.toggle('active',studioState.bagged);
+ $('studioDarkToggle').setAttribute('aria-pressed',String(studioState.dark));
+ $('studioDarkToggle').classList.toggle('active',studioState.dark);
+ $('studioSparkToggle').setAttribute('aria-pressed',String(studioState.sparkles));
+ $('studioSparkToggle').classList.toggle('active',studioState.sparkles);
+ if(!studioState.shellImg)$('studioShellPrev').hidden=true;
+ if(!studioState.innerImg)$('studioInnerPrev').hidden=true;
+ drawStudioPreview()
+}
+function openStudio(){
+ closeToppings(true);mirrCancel();
+ syncStudioUi();
+ $('diyStudio').showModal();
+ try{$('diyStudio').focus({preventScroll:true})}catch(_){$('diyStudio').focus()}
+}
+function closeStudio(){if($('diyStudio').open)$('diyStudio').close()}
+$('studioClose').onclick=$('studioCancel').onclick=closeStudio;
+$('diyName').oninput=e=>{studioState.name=e.target.value};
+$('studioShellColor').oninput=e=>{studioState.shellHex=e.target.value.replace(/^#/,'').toLowerCase();syncStudioUi()};
+$('studioFillColor').oninput=e=>{studioState.fillHex=e.target.value.replace(/^#/,'').toLowerCase();syncStudioUi()};
+$('studioFill2Color').oninput=e=>{studioState.fillHex2=e.target.value.replace(/^#/,'').toLowerCase();syncStudioUi()};
+$('studioBagToggle').onclick=()=>{studioState.bagged=!studioState.bagged;syncStudioUi()};
+$('studioDarkToggle').onclick=()=>{studioState.dark=!studioState.dark;syncStudioUi()};
+$('studioSparkToggle').onclick=()=>{studioState.sparkles=!studioState.sparkles;syncStudioUi()};
+$('studioShellPick').onclick=()=>$('studioShellFile').click();
+$('studioShellFile').onchange=e=>{
+ const file=e.target.files&&e.target.files[0];e.target.value='';
+ if(!file||typeof loadImageToCanvas!=='function')return;
+ loadImageToCanvas(file,S*2,(cv,url)=>{
+  if(!cv){notify('图片读取失败');return}
+  studioState.shellImg=cv;
+  $('studioShellPrev').src=url||'';$('studioShellPrev').hidden=!url;
+  drawStudioPreview();notify('已导入脆皮图片')
+ })
+};
+$('studioShellClear').onclick=()=>{
+ studioState.shellImg=null;
+ $('studioShellPrev').removeAttribute('src');$('studioShellPrev').hidden=true;
+ drawStudioPreview()
+};
+$('studioInnerPick').onclick=()=>$('studioInnerFile').click();
+$('studioInnerFile').onchange=e=>{
+ const file=e.target.files&&e.target.files[0];e.target.value='';
+ if(!file||typeof loadImageToCanvas!=='function')return;
+ loadImageToCanvas(file,S,(cv,url)=>{
+  if(!cv){notify('图片读取失败');return}
+  studioState.innerImg=cv;
+  $('studioInnerPrev').src=url||'';$('studioInnerPrev').hidden=!url;
+  drawStudioPreview();notify('已导入内芯图片')
+ })
+};
+$('studioInnerClear').onclick=()=>{
+ studioState.innerImg=null;
+ $('studioInnerPrev').removeAttribute('src');$('studioInnerPrev').hidden=true;
+ drawStudioPreview()
+};
+function persistCustomSlimes(){
+ try{write('customSlimes',JSON.stringify(savedCustom))}catch(_){}
+}
+function restoreCustomSlimes(){
+ const raw=read('customSlimes');
+ if(!raw)return;
+ try{
+  const parsed=JSON.parse(raw);
+  if(!Array.isArray(parsed))return;
+  savedCustom=[];
+  for(let entry of parsed){
+   if(!entry||typeof entry!=='object')continue;
+   if(typeof registerCustomSlime==='function'){
+    const id=registerCustomSlime(entry);
+    savedCustom.push({...entry,id})
+   }
+  }
+ }catch(_){}
+}
+$('studioSave').onclick=()=>{
+ if(typeof registerCustomSlime!=='function'){notify('DIY模块尚未就绪');return}
+ const label=(studioState.name||'').trim()||('我的脆皮'+(savedCustom.length+1));
+ const cfg={
+  name:label,
+  shapeKey:studioState.shapeKey,
+  shellHex:studioState.shellHex||'f49bb2',
+  shellStyle:studioState.shellStyle,
+  fillHex:studioState.fillHex||'ffe08a',
+  fillHex2:studioState.fillHex2||'',
+  viscosity:studioState.viscosity,
+  bagged:studioState.bagged,
+  thread:studioState.thread,
+  bubbles:studioState.bubbles,
+  sparkles:studioState.sparkles,
+  dark:studioState.dark
+ };
+ const newId=registerCustomSlime(cfg);
+ if(typeof loadCustomSlimeMedia==='function')loadCustomSlimeMedia(newId,studioState.shellImg,studioState.innerImg);
+ savedCustom.push({...cfg,id:newId});
+ persistCustomSlimes();
+ thumbUrls.delete(newId);
+ closeStudio();
+ if(typeof diyState!=='undefined'){
+  diyState.fillHex='';
+  diyState.shellHex='';
+  diyState.thread=cfg.thread;
+  diyState.bubbles=cfg.bubbles;
+  diyState.viscosity=cfg.viscosity
+ }
+ write('fillHex','');write('thread',cfg.thread);write('bubbles',cfg.bubbles);write('viscosity',cfg.viscosity);
+ showDiy();
+ buildNav();
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/草莓）';
+ choose(newId);
+ notify('已保存「'+label+'」，开捏吧！')
+};
+
+/* Scalable Catalog with Search, Random Picker, 我的DIY, and Lazy WebP Thumbnails */
 const thumbUrls=new Map();
 let activeSeriesKey='all',shelfToken=0,thumbTimer=0,thumbObs=null,thumbQueue=[],navBtns=[];
 function getThumbUrl(id){
@@ -501,13 +657,13 @@ function renderShelf(scrollNav=false){
  const list=$('cards'),q=$('shelfSearch').value.trim().toLowerCase();
  const totalTried=[...tried].filter(i=>i>=0&&i<items.length).length;
  const allSeries=seriesList();
- let ids,activeBtn=null;
+ let ids,entry=null,activeBtn=null;
  if(q){
   ids=[];
   for(let i=0;i<items.length;i++)if(matchItem(i,q))ids.push(i);
   $('score').textContent='命中 '+ids.length+' · '+totalTried+' / '+items.length
  }else{
-  const entry=allSeries.find(s=>s.key===activeSeriesKey)||allSeries[0];
+  entry=allSeries.find(s=>s.key===activeSeriesKey)||allSeries[0];
   activeSeriesKey=entry.key;
   ids=resolveIds(entry);
   if(entry.key==='all')$('score').textContent=totalTried+' / '+items.length;
@@ -526,6 +682,13 @@ function renderShelf(scrollNav=false){
   try{activeBtn.scrollIntoView({inline:'center',block:'nearest'})}catch(_){}
  }
  list.replaceChildren();list.scrollTop=0;
+ if(!q&&entry&&entry.key==='diy'&&!ids.length){
+  let box=document.createElement('div');box.className='diy-empty';
+  let p=document.createElement('p');p.textContent='还没有亲手制作的史莱姆，快来调一颗专属脆皮吧！';
+  let cta=document.createElement('button');cta.id='emptyDiyBtn';cta.type='button';cta.textContent='+ DIY 第一颗史莱姆';
+  cta.onclick=()=>{closeShelf();openStudio()};
+  box.append(p,cta);list.append(box);return
+ }
  if(!ids.length){
   let msg=document.createElement('div');msg.className='empty-msg';
   msg.textContent='没有找到「'+q+'」相关的捏捏，换个词试试';
@@ -592,6 +755,7 @@ $('album').onclick=()=>{
 document.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='Escape'){
+  if($('diyStudio').open){closeStudio();return}
   if($('settings').open){$('settings').close();return}
   if(!$('shelf').hidden){
    if($('shelfSearch').value){$('shelfSearch').value='';renderShelf(false);return}
@@ -599,11 +763,12 @@ document.onkeydown=e=>{
   }
   if(toppingOpen){closeToppings();return}
  }
- if(!$('shelf').hidden||$('settings').open)return;
+ if(!$('shelf').hidden||$('settings').open||$('diyStudio').open)return;
  if(e.code==='ArrowRight'){e.preventDefault();nextItem()}
  else if(e.code==='ArrowLeft'){e.preventDefault();prevItem()}
  else if(e.code==='KeyR'&&!e.repeat){e.preventDefault();choose(index)}
 };
+restoreCustomSlimes();
 buildNav();
 $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/草莓）';
 const savedLast=read('last');
