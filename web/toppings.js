@@ -623,7 +623,7 @@ function _drawToppingItem(c, a, now) {
  c.scale(a.sx * scaleZ, a.sy * scaleZ);
 
  if (a.type === 'sesame') {
-  const spKey = a.color === '#261e19' ? 'sesame_0' : (a.color === '#f3e0b8' ? 'sesame_1' : null);
+  const spKey = _isMiniTop ? null : (a.color === '#261e19' ? 'sesame_0' : (a.color === '#f3e0b8' ? 'sesame_1' : null));
   const sp = spKey ? _getToppingSprite(spKey) : null;
   if (sp) {
    c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
@@ -634,28 +634,41 @@ function _drawToppingItem(c, a, now) {
   }
  } else if (a.type === 'popboba') {
   c.globalAlpha = a.intact ? 0.92 : 0.84;
-  const canSprite = typeof a.palIdx === 'number' && a.palIdx >= 0 && _popbobaPalette[a.palIdx] && _popbobaPalette[a.palIdx][0] === a.color;
-  const sp = canSprite ? _getToppingSprite('popboba_' + a.palIdx) : null;
-  if (sp) {
-   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
-  } else {
-   oval(c, 0, 0, r, r, radial(c, -r * 0.3, -r * 0.32, r * 1.28, a.accent, a.color, a.color), 'rgba(255,255,255,0.45)', 0.7);
-   // Warm internal caustic glow opposite the light source.
-   oval(c, r * 0.24, r * 0.28, r * 0.46, r * 0.28, radial(c, r * 0.24, r * 0.28, r * 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
+  if (_isMiniTop) {
+   oval(c, 0, 0, r, r, a.color, 'rgba(255,255,255,0.45)', 0.7);
+   oval(c, r * 0.22, r * 0.26, r * 0.42, r * 0.26, a.accent);
    oval(c, -r * 0.34, -r * 0.36, r * 0.3, r * 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+  } else {
+   const canSprite = typeof a.palIdx === 'number' && a.palIdx >= 0 && _popbobaPalette[a.palIdx] && _popbobaPalette[a.palIdx][0] === a.color;
+   const sp = canSprite ? _getToppingSprite('popboba_' + a.palIdx) : null;
+   if (sp) {
+    c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+   } else {
+    oval(c, 0, 0, r, r, radial(c, -r * 0.3, -r * 0.32, r * 1.28, a.accent, a.color, a.color), 'rgba(255,255,255,0.45)', 0.7);
+    // Warm internal caustic glow opposite the light source.
+    oval(c, r * 0.24, r * 0.28, r * 0.46, r * 0.28, radial(c, r * 0.24, r * 0.28, r * 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
+    oval(c, -r * 0.34, -r * 0.36, r * 0.3, r * 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+   }
   }
  } else if (a.type === 'tapioca') {
-  const sp = _getToppingSprite('tapioca');
-  if (sp) {
-   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
-  } else {
-   oval(c, 0, 0, r, r, radial(c, -r * 0.28, -r * 0.32, r * 1.32, '#8b4e28', a.color, '#160804'), 'rgba(130,72,34,0.42)', 0.65);
-   oval(c, r * 0.22, r * 0.3, r * 0.45, r * 0.24, radial(c, r * 0.22, r * 0.3, r * 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
+  if (_isMiniTop) {
+   oval(c, 0, 0, r, r, a.color, 'rgba(130,72,34,0.48)', 0.65);
+   oval(c, r * 0.2, r * 0.26, r * 0.42, r * 0.22, 'rgba(182,112,56,0.42)');
    oval(c, -r * 0.33, -r * 0.35, r * 0.28, r * 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
    oval(c, r * 0.44, -r * 0.18, r * 0.11, r * 0.11, 'rgba(255,232,202,0.52)');
+  } else {
+   const sp = _getToppingSprite('tapioca');
+   if (sp) {
+    c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+   } else {
+    oval(c, 0, 0, r, r, radial(c, -r * 0.28, -r * 0.32, r * 1.32, '#8b4e28', a.color, '#160804'), 'rgba(130,72,34,0.42)', 0.65);
+    oval(c, r * 0.22, r * 0.3, r * 0.45, r * 0.24, radial(c, r * 0.22, r * 0.3, r * 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
+    oval(c, -r * 0.33, -r * 0.35, r * 0.28, r * 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
+    oval(c, r * 0.44, -r * 0.18, r * 0.11, r * 0.11, 'rgba(255,232,202,0.52)');
+   }
   }
  } else if (a.type === 'crumble') {
-  shape(c, a.poly, lin(c, -r, -r, r, r, a.accent, a.color, '#7a410b'), 'rgba(72,36,8,0.45)', 0.7);
+  shape(c, a.poly, _isMiniTop ? a.color : lin(c, -r, -r, r, r, a.accent, a.color, '#7a410b'), 'rgba(72,36,8,0.45)', 0.7);
   if (a.poly.length >= 6) {
    shape(c, [a.poly[0], a.poly[1], a.poly[2], a.poly[3], a.poly[4], a.poly[5]], null, 'rgba(255,246,204,0.82)', 1.1);
   }
@@ -666,15 +679,15 @@ function _drawToppingItem(c, a, now) {
   const glint = 0.68 + 0.32 * sin(now * 0.011 + a.phase * 4);
   c.globalAlpha = glint;
   if (a.poly) {
-   shape(c, a.poly, lin(c, -r, -r, r, r, colA, '#ffffff', colB), 'rgba(255,255,255,0.75)', 0.55);
+   shape(c, a.poly, _isMiniTop ? colA : lin(c, -r, -r, r, r, colA, '#ffffff', colB), 'rgba(255,255,255,0.75)', 0.55);
   } else {
    const s = r * 1.12;
-   shape(c, [0, -s, s * 0.28, -s * 0.28, s, 0, s * 0.28, s * 0.28, 0, s, -s * 0.28, s * 0.28, -s, 0, -s * 0.28, -s * 0.28, 'Z'], lin(c, -s, -s, s, s, colA, '#ffffff', colB));
+   shape(c, [0, -s, s * 0.28, -s * 0.28, s, 0, s * 0.28, s * 0.28, 0, s, -s * 0.28, s * 0.28, -s, 0, -s * 0.28, -s * 0.28, 'Z'], _isMiniTop ? colA : lin(c, -s, -s, s, s, colA, '#ffffff', colB));
   }
   oval(c, 0, 0, r * 0.22, r * 0.22, '#ffffff');
  } else if (a.type === 'seasalt') {
   c.globalAlpha = 0.88;
-  shape(c, a.poly, lin(c, -r, -r, r, r, '#ffffff', a.color, '#5bb9db'), 'rgba(235,253,255,0.9)', 0.75);
+  shape(c, a.poly, _isMiniTop ? a.color : lin(c, -r, -r, r, r, '#ffffff', a.color, '#5bb9db'), 'rgba(235,253,255,0.9)', 0.75);
   if (a.poly.length >= 6) {
    shape(c, [a.poly[0], a.poly[1], 0, 0, a.poly[4], a.poly[5]], null, 'rgba(255,255,255,0.72)', 0.75);
    shape(c, [a.poly[0], a.poly[1], a.poly[2], a.poly[3]], null, 'rgba(255,255,255,0.95)', 1.1);

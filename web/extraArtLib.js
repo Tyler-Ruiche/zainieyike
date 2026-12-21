@@ -1460,8 +1460,7 @@ function drawExtraInterior(id){
    dust(c,216,216,156,180,[pal[0],pal[2],'#ffffff88'],2.6);
   }
  }
- roughen(a,s&&s.sparkles?7:18,.75);
- const d=c.getImageData(0,0,S,S).data;
+ const d=roughen(a,s&&s.sparkles?7:18,.75,true);
  if(a.el.dispose)a.el.dispose();
  return d;
 }

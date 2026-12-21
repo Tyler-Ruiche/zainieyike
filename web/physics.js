@@ -110,7 +110,7 @@ function rebuildDiyTextures(){
  if(stuckShards.length){
   let seen=new Set();
   for(let s of stuckShards){
-   if(!s.tile||s.reused||seen.has(s.tile.idx))continue;
+   if(!s.tile||!s.img||s.reused||seen.has(s.tile.idx))continue;
    seen.add(s.tile.idx);
    let sp=buildShardSprite(s.tile);
    if(sp){if(s.img&&s.img.dispose)s.img.dispose();s.img=sp.img;s.w=sp.w;s.h=sp.h;s.ox=sp.ox;s.oy=sp.oy;s.cr=sp.cr;s.cg=sp.cg;s.cb=sp.cb}
@@ -325,9 +325,39 @@ function buildShardSprite(tile){
 }
 function spawnStuckShard(tile,impX=0,impY=0){
  if(stuckShards.length>=MAX_SHARDS)return;
+ let dx=tile.cx-impX,dy=tile.cy-impY,dd=hypot(dx,dy)||1;
+ if(isMini){
+  if(!tile||!scene||!scene.data||tile.count<18)return;
+  let src=scene.data,sw=scene.food.el.width,sh=scene.food.el.height;
+  let sr=0,sg=0,sb=0,sa=0;
+  for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+   let sx=clamp(floor((tile.cx+ox*4)*D),0,sw-1),sy=clamp(floor((tile.cy+oy*4)*D),0,sh-1);
+   let q=(sy*sw+sx)*4,a=src[q+3];
+   if(a<40)continue;
+   sr+=src[q]*a;sg+=src[q+1]*a;sb+=src[q+2]*a;sa+=a
+  }
+  let cr=sa>0?sr/sa:210,cg=sa>0?sg/sa:165,cb=sa>0?sb/sa:110;
+  let w=max(8,min(52,tile.maxX-tile.minX+2)),h=max(8,min(52,tile.maxY-tile.minY+2));
+  let rx=w*.46,ry=h*.46,sides=5+floor(rand()*2),poly=[];
+  for(let i=0;i<sides;i++){
+   let a=i*TAU/sides+range(-.22,.22),rr=range(.72,1.08);
+   poly.push(rx*rr*cos(a),ry*rr*sin(a))
+  }
+  poly.push('Z');
+  let fillC='rgb('+(cr|0)+','+(cg|0)+','+(cb|0)+')';
+  let rimC='rgb('+((cr*.72)|0)+','+((cg*.72)|0)+','+((cb*.72)|0)+')';
+  stuckShards.push({
+   tile,img:null,poly,fillC,rimC,x:tile.cx,y:tile.cy,
+   vx:dx/dd*range(.6,2.1)+range(-.6,.6),
+   vy:dy/dd*range(.6,2.1)+range(-.6,.6),
+   rot:range(-.14,.14),vrot:range(-.04,.04),
+   w,h,pad:0,ox:0,oy:0,sink:0,gooCoat:0,
+   cr,cg,cb,grind:0,tier:0,scale:1,baseScale:1,alpha:1,reused:false
+  });
+  return
+ }
  let sp=buildShardSprite(tile);
  if(!sp)return;
- let dx=tile.cx-impX,dy=tile.cy-impY,dd=hypot(dx,dy)||1;
  stuckShards.push({
   tile,img:sp.img,x:tile.cx,y:tile.cy,
   vx:dx/dd*range(.6,2.1)+range(-.6,.6),
@@ -350,10 +380,10 @@ function sampleSlimeVel(x,y){
  _svOut.vx=vx;_svOut.vy=vy;_svOut.depth=d;
  return _svOut
 }
-let bodyReady=false;
+let bodyReady=false,lastMiniDraw=0;
 function clearAmbientTimer(){if(ambientTimer){clearTimeout(ambientTimer);ambientTimer=0}}
 function startGame(id){
- clearAmbientTimer();
+ clearAmbientTimer();lastMiniDraw=0;
  stretchStep=pairDistance=0;stopFeedback();fingers.clear();parts=[];ghosts=[];bubbles=[];sparkles=[];cameraFlash=0;cameraFlashed=false;bagTearAnim=0;bagTearStart=0;lastClink=lastBubbleSpawn=lastFuseInject=0;bodyReady=false;
  if(tornFilm&&tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();tornFilm=null;
  let disposed=new Set();
@@ -666,7 +696,7 @@ function press(id,x,y,pressure=.5){
  if(hasSparkle(index))spawnSparkles(x,y,4,26,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
  if(recipe&&recipe.hit==='crystal')spawnSparkles(x,y,4,22,['#f4feff','#b8f5ff','#7de8ff','#e3d7ff']);
  if(recipe&&recipe.hit==='jelly'){if(jellyRipples.length>=6)jellyRipples.shift();jellyRipples.push({x,y,age:0,life:520,r0:16,r1:68})}
- lastAction=now;wake()
+ lastMiniDraw=0;lastAction=now;wake()
 }
 function move(id,x,y,pressure=.5){
  let p=fingers.get(id);if(!p)return;
@@ -686,7 +716,7 @@ function lift(id,cancel=false){
  if(recipe&&recipe.hit==='jelly'){if(jellyRipples.length>=6)jellyRipples.shift();jellyRipples.push({x:p.x,y:p.y,age:0,life:560,r0:12,r1:76})}
  if(typeof touchHapticPulse==='function')touchHapticPulse(.18)
  }
- fingers.delete(id);lastAction=now;wake()
+ fingers.delete(id);lastMiniDraw=0;lastAction=now;wake()
 }
 function cancelAll(){
  clearAmbientTimer();fingers.clear();ghosts=[];stopFeedback();dxBag=dyBag=angle=shake=0
@@ -845,7 +875,7 @@ function update(now,dt){
      for(let side of [-1,1]){
       let sc2=range(.46,.58);
       nextShards.push({
-       tile:s.tile,img:s.img,x:s.x+cos(perp)*off*side,y:s.y+sin(perp)*off*side,
+       tile:s.tile,img:s.img,poly:s.poly,fillC:s.fillC,rimC:s.rimC,x:s.x+cos(perp)*off*side,y:s.y+sin(perp)*off*side,
        vx:s.vx+cos(perp)*side*range(.7,1.6),vy:s.vy+sin(perp)*side*range(.7,1.6),
        rot:s.rot+range(-.65,.65),vrot:range(-.1,.1),
        w:s.w,h:s.h,pad:s.pad,ox:s.ox,oy:s.oy,sink:min(1,s.sink+.18),gooCoat:min(1,s.gooCoat+.12),
@@ -1404,6 +1434,13 @@ function ridge(c,x,y,u,v,bend,width,strength){
 function filmContact(c,p,force){
  let x=p.x-dxBag,y=p.y-dyBag;
  c.save();c.globalAlpha=clamp(force);
+ if(isMini){
+  c.globalAlpha*=.34;
+  oval(c,x,y,46,44,'#5a3114');
+  c.globalAlpha=clamp(force)*.58;
+  shape(c,[x-16,y+16,'Q',x+6,y+28,x+28,y+10],null,'#fffef5',2.2);
+  c.restore();return
+ }
  oval(c,x,y,51,49,radial(c,x,y,51,'#4a230e68','#5d351826','#fdfaed00'));
  shine(c,x+13,y+22,29,6,.62,-.49);
  let v=hypot(p.vx,p.vy),dir=v>4?Math.atan2(-p.vy,-p.vx):Math.atan2(216-y,216-x);
@@ -1434,6 +1471,29 @@ function lip(c,k){
  })
 }
 function membrane(c,now){
+ if(isMini){
+  let total=0;
+  for(let k=0;k<4;k++){
+   let load=max(walls[k].stretch,edgeLoad[k]);
+   for(let p of fingers.values()){
+    let gap=[p.y-52,380-p.x,380-p.y,p.x-50][k];
+    load=max(load,clamp(1-gap/69)*p.depth)
+   }
+   if(load<.02)continue;
+   total+=load;
+   c.save();c.globalAlpha=load*.62;
+   trace(c,20,k,k+1,10);paint(c,null,'#fffdf7b0',6);
+   trace(c,25,k,k+1,10);paint(c,null,'#ffffffd4',1.8);
+   c.restore()
+  }
+  if(drops.length||total>.05){
+   c.save();c.globalAlpha=clamp(.14+total*.16,0,.38);
+   shape(c,[96,264,'Q',212,172,332,126],null,'#fffdf4',3.2);
+   shape(c,[114,296,'Q',226,226,338,162],null,'#fffef9',1.6);
+   c.restore()
+  }
+  return
+ }
  let total=0;
  for(let k=0;k<4;k++){
  lip(c,k);let load=max(walls[k].stretch,edgeLoad[k]);
@@ -1486,7 +1546,11 @@ function drawStuckShards(c){
    c.globalAlpha=.24*al;
    oval(c,1.1,1.6+lift*.8,s.w*.38,s.h*.3,'#2b1608');
    c.globalAlpha=al;
-   c.drawImage(s.img,ox,oy,s.w,s.h);
+   if(s.img){
+    c.drawImage(s.img,ox,oy,s.w,s.h)
+   }else if(s.poly){
+    shape(c,s.poly,s.fillC,s.rimC,.95)
+   }
    if(s.gooCoat>.08){
     let sc=(typeof sampleSlimeColor==='function')?sampleSlimeColor(s.x,s.y):fill;
     let ga=clamp(.32+s.gooCoat*.16,0,.48);
@@ -1557,8 +1621,17 @@ function ensureBubbleSprite(){
 }
 function drawBubbles(c){
  if(!bubbles.length)return;
- let sp=ensureBubbleSprite();
  c.save();
+ if(isMini){
+  for(let b of bubbles){
+   let fade=clamp(min(b.age/140,(b.life-b.age)/420));
+   c.globalAlpha=fade*.8;
+   oval(c,b.x,b.y,b.r,b.r,'#d4f8ff32','#eefeffcc',.9);
+   oval(c,b.x-b.r*.34,b.y-b.r*.34,b.r*.28,b.r*.22,'#ffffffeb')
+  }
+  c.restore();return
+ }
+ let sp=ensureBubbleSprite();
  if(sp){
   for(let b of bubbles){
    let fade=clamp(min(b.age/140,(b.life-b.age)/420));
@@ -1616,11 +1689,12 @@ function drawDarkGlow(c,now){
  c.restore()
 }
 function pressureClip(c){
+ const segs=isMini?10:68;
  c.beginPath();
  for(let k=0;k<4;k++){
  let wall=walls[k];
- for(let i=0;i<=68;i++){
- let [x,y]=edge(k,i/68),pos=k%2?y:x;
+ for(let i=0;i<=segs;i++){
+ let [x,y]=edge(k,i/segs),pos=k%2?y:x;
  let b=wall.stretch*12*clamp(1-((pos-wall.center)/106)**2)**2;
  x+=(216-x)*.066;y+=(216-y)*.066;
  if(k%2)x+=k===1?-b:b;else y+=k===0?b:-b;
@@ -1643,11 +1717,11 @@ function render(c,t,now){
  c.rotate(tilt);c.scale(1+stretch,1-stretch*.66);c.rotate(-tilt)
  }
  c.scale(1+squeeze*.009+(edgeLoad[1]+edgeLoad[3])*.016,1-squeeze*.013+(edgeLoad[0]+edgeLoad[2])*.014);c.translate(-216,-216);
- c.drawImage(scene.back.el,0,0,S,S);
+ let bagged=isBagged();
+ if(bagged||index===0)c.drawImage(scene.back.el,0,0,S,S);
  let metaNow=getMeta(index),isDarkBg=typeof darkItems!=='undefined'&&darkItems.has(index);
  if(index===41||(metaNow&&metaNow.decor==='octopus'))drawJellyAura(c,now);
  else if(isDarkBg)drawDarkGlow(c,now);
- let bagged=isBagged();
  c.save();
  if(bagged)pressureClip(c)
  c.drawImage((bodyReady&&(broken||fingers.size||ghosts.length))?body.el:scene.food.el,0,0,S,S);
@@ -1745,6 +1819,8 @@ function frame(){
  let activeMotion=fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||jellyRipples.length||cameraFlash>0||bagTearAnim>0||marbleMoving||shardsMoving||topActive||kickActive||now<activeUntil||now-lastAction<1420;
  let ambientOnly=!activeMotion&&(isDarkFrame||mode==='jelly');
  if(activeMotion){
+  if(isMini&&now-lastMiniDraw<28){wake();return}
+  lastMiniDraw=now;
   update(now,dt);redraw(now);wake()
  }else if(ambientOnly){
   redraw(now);

@@ -107,7 +107,7 @@ function rect(c,x,y,w,h,r,f,s,l){shape(c,[x+r,y,x+w-r,y,'Q',x+w,y,x+w,y+r,x+w,y+
 function local(c,x,y,t,fn){c.save();c.translate(x,y);c.rotate(t);fn();c.restore()}
 function shadow(c,blur=12,y=10,x=4,color='rgba(46,19,7,.52)'){c.shadowBlur=blur*D;c.shadowOffsetX=x*D;c.shadowOffsetY=y*D;c.shadowColor=color}
 function clearSh(c){c.shadowColor='transparent';c.shadowBlur=c.shadowOffsetX=c.shadowOffsetY=0}
-function roughen(l,intensity,coarse=1){
+function roughen(l,intensity,coarse=1,skipPut=false){
  let {el,c,scale}=l,w=el.width,im=c.getImageData(0,0,w,w),d=im.data;
  if(!intensity)return d;
  let invScale=1/scale,rs=(seed^0x9e3779b9)>>>0,ux=new Uint8Array(w);
@@ -135,7 +135,8 @@ function roughen(l,intensity,coarse=1){
    }
   }
  }
- c.putImageData(im,0,0);return d
+ if(!skipPut)c.putImageData(im,0,0);
+ return d
 }
 function shine(c,x,y,rx,ry,alpha=1,t=-.4){
  local(c,x,y,t,()=>{c.globalAlpha*=alpha;c.scale(rx,ry);oval(c,0,0,1,1,radial(c,0,0,1,'#ffffffed','#ffffff60','#ffffff00'))})
@@ -152,21 +153,36 @@ function crystals(c){
   chip(c,x,y,range(1.25,6.5),rand()<.055?pick(['#c99327','#ffe38c']):pick(['#fffffa','#efefed','#ced3d4','#f9fafc','#dad6ce']))
  }c.restore()
 }
-// Edges have independent contours. The crimp and its stitches follow every bend.
+// Edges have independent contours. Precomputed 4×101 LUT avoids per-frame trig.
+const _edgeX=new Float32Array(404),_edgeY=new Float32Array(404);
+(function(){
+ for(let k=0;k<4;k++){
+  const base=k*101;
+  for(let i=0;i<=100;i++){
+   let t=i*.01,u=sin(t*Math.PI),n=2.8*sin(14*t+k)+1.8*sin(24*t+5*k)+.6*sin(47*t);
+   if(k===0){_edgeX[base+i]=23+386*t;_edgeY[base+i]=29-10*t+u*(16+6*sin(t*5))+n*u}
+   else if(k===1){_edgeX[base+i]=409-8*t-u*(18+9*sin(t*8)+7*sin(t*15))+n*u;_edgeY[base+i]=19+377*t}
+   else if(k===2){_edgeX[base+i]=401-367*t;_edgeY[base+i]=396+14*t-u*(8+3*cos(t*9))+n*u}
+   else{_edgeX[base+i]=34-11*t+u*(13+8*sin(t*9)+5*sin(t*16))+n*u;_edgeY[base+i]=410-381*t}
+  }
+ }
+})();
 function edge(k,t){
- let u=sin(t*Math.PI),n=2.8*sin(14*t+k)+1.8*sin(24*t+5*k)+.6*sin(47*t);
- switch(k){
- case 0:return [23+386*t,29-10*t+u*(16+6*sin(t*5))+n*u];
- case 1:return [409-8*t-u*(18+9*sin(t*8)+7*sin(t*15))+n*u,19+377*t];
- case 2:return [401-367*t,396+14*t-u*(8+3*cos(t*9))+n*u];
- default:return [34-11*t+u*(13+8*sin(t*9)+5*sin(t*16))+n*u,410-381*t]
- }}
-function trace(c,offset=0,k0=0,k1=4){
+ const kk=k===0?0:k===1?101:k===2?202:303;
+ const f=(t<0?0:t>1?1:t)*100,i=Math.round(f);
+ return [_edgeX[kk+i],_edgeY[kk+i]]
+}
+function trace(c,offset=0,k0=0,k1=4,steps){
+ const n=steps||((typeof mini!=='undefined'&&mini)?14:100),z=offset/190;
  c.beginPath();
- for(let k=k0;k<k1;k++)for(let i=0;i<=100;i++){
- let [x,y]=edge(k,i/100),z=offset/190;
- x+=(216-x)*z;y+=(216-y)*z;
- if(k===k0&&!i)c.moveTo(x,y);else c.lineTo(x,y)
+ for(let k=k0;k<k1;k++){
+  const base=k*101;
+  for(let i=0;i<=n;i++){
+   const idx=base+Math.round(i*100/n);
+   let x=_edgeX[idx],y=_edgeY[idx];
+   if(z){x+=(216-x)*z;y+=(216-y)*z}
+   if(k===k0&&!i)c.moveTo(x,y);else c.lineTo(x,y)
+  }
  }
  if(k1-k0===4)c.closePath()
 }
@@ -181,7 +197,7 @@ function fold(c,x,y,t,len,w,opacity){
 const pouchCache=new Map();
 function renderPouch(back,front){
  let c=back.c;
- c.save();trace(c);shadow(c,15,23,21,'rgba(97,45,15,.49)');paint(c,'#fff8f0a1');clearSh(c);
+ c.save();trace(c,0,0,4,100);shadow(c,15,23,21,'rgba(97,45,15,.49)');paint(c,'#fff8f0a1');clearSh(c);
  c.clip();c.fillStyle=lin(c,32,90,380,366,'#fffef58f','#e1cfc03b','#ffffff68','#bfad9a4b');c.fillRect(0,0,S,S);
  for(let k=0;k<4;k++){
   for(let i=0;i<20;i++){
@@ -189,7 +205,7 @@ function renderPouch(back,front){
   }
  }
  c.restore();
- c=front.c;c.save();trace(c);c.clip();
+ c=front.c;c.save();trace(c,0,0,4,100);c.clip();
  c.fillStyle=lin(c,100,53,355,359,'#ffffff39','#ffffff0b','#ffffff04','#f3e5d816');c.fillRect(0,0,S,S);
  for(let k=0;k<4;k++){
   let [x,y]=edge(k,0),a=Math.atan2(216-y,216-x);
@@ -202,7 +218,7 @@ function renderPouch(back,front){
  for(let k=0;k<4;k++){
  let top=k===0;
  for(let [off,col,w] of [[6,'#5042363c',16],[5,'#fff9f1b0',11],[6,'#847e7c61',1],[top?12:4,'#ffffffa8',top?17:3],[top?21:9,'#5f555452',2],[top?23:10,'#ffffffe0',1.3],[2,'#ffffffff',2]]){
- trace(c,off,k,k+1);paint(c,null,col,w)}
+ trace(c,off,k,k+1,100);paint(c,null,col,w)}
  for(let i=1;i<126;i++){
   let [x,y]=edge(k,i/126),h=top?.091:.029;
   x+=(216-x)*h;y+=(216-y)*h;
@@ -211,9 +227,9 @@ function renderPouch(back,front){
  // Soft studio specular gloss ribbons & delicate inner Fresnel rim highlights.
  local(c,128,118,-.62,()=>{shape(c,[-150,-28,'Q',0,-18,155,-26,155,-4,'Q',0,10,-150,-6,'Z'],lin(c,0,-28,0,6,'#ffffff00','#ffffff2a','#ffffff0c','#ffffff00'))});
  local(c,308,292,-.58,()=>{shape(c,[-135,-16,'Q',0,-8,140,-18,140,8,'Q',0,16,-135,4,'Z'],lin(c,0,-18,0,12,'#ffffff00','#e8f7ff1e','#ffffff08','#ffffff00'))});
- trace(c,16);paint(c,null,'#ddf2ff28',9);
- trace(c,11);paint(c,null,'#ffffff52',4.2);
- c.restore();trace(c);paint(c,null,'#fffefaec',2.5);trace(c,3);paint(c,null,'#ffffff8c',1.1);
+ trace(c,16,0,4,100);paint(c,null,'#ddf2ff28',9);
+ trace(c,11,0,4,100);paint(c,null,'#ffffff52',4.2);
+ c.restore();trace(c,0,0,4,100);paint(c,null,'#fffefaec',2.5);trace(c,3,0,4,100);paint(c,null,'#ffffff8c',1.1);
  for(let k=0;k<4;k++){
  for(let i=0;i<29;i++){
  let [x,y]=edge(k,rand()),q=range(.02,.17);

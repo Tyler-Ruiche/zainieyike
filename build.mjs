@@ -291,7 +291,7 @@ function createSquishyEngine(opts){
     beatWasDrawn = true;lastBeatDraw = tNow
    }
   }
-  if(tried.size !== lastTriedSize)emitState()
+  if(tried.size !== lastTriedSize && (typeof fingers === 'undefined' || !fingers || fingers.size === 0))emitState()
  }
  function refresh(){
   beatWasDrawn = true;touchWasDrawn = true;lastBeatDraw = 0;

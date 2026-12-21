@@ -172,6 +172,6 @@ function interior(id){
  }
  if(id===24)dust(c,216,212,95,365,['#e3480c','#ff954b','#ffdb82'],4);
  if(id===1||id===23)dust(c,216,216,165,320,['#956851','#694738'],1.6);
- roughen(a,[33,34,36,39,40,41].includes(id)?8:id===0?17:24,.75);
- let d=c.getImageData(0,0,S,S).data;if(a.el.dispose)a.el.dispose();return d
+ let d=roughen(a,[33,34,36,39,40,41].includes(id)?8:id===0?17:24,.75,true);
+ if(a.el.dispose)a.el.dispose();return d
 }

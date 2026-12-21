@@ -278,8 +278,9 @@ Page({
       this._beatCanvas = beatRes && beatRes.node ? beatRes.node : null;
       this._thumbCanvas = thumbRes && thumbRes.node ? thumbRes.node : null;
 
-      this._surfaceCanvas.width = S;
-      this._surfaceCanvas.height = S;
+      const SURF_PX = 360;
+      this._surfaceCanvas.width = SURF_PX;
+      this._surfaceCanvas.height = SURF_PX;
       if (this._beatCanvas) {
         this._beatCanvas.width = 206;
         this._beatCanvas.height = 28;
@@ -418,7 +419,7 @@ Page({
   onTouchMove(e) {
     if (!this._engine) return;
     const now = Date.now();
-    if (now - (this._lastMoveTs || 0) < 16) return;
+    if (now - (this._lastMoveTs || 0) < 24) return;
     this._lastMoveTs = now;
     const list = e.changedTouches || [];
     if (!list.length) return;
