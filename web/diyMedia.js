@@ -82,15 +82,27 @@ function applyShellDiy(baseFoodEl, outFoodLayer, diy) {
  const c = outFoodLayer.c;
  const w = outEl.width;
  const h = outEl.height;
+ const hasImg = !!(diy && diy.shellImg);
+ const rgb = diy && diy.shellHex ? _parseDiyHex(diy.shellHex) : null;
+
+ // Fast path when no shell image or color tint is active.
+ if (!hasImg && !rgb) {
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = 'source-over';
+  c.clearRect(0, 0, w, h);
+  if (baseFoodEl) c.drawImage(baseFoodEl, 0, 0, w, h);
+  c.restore();
+  return c.getImageData(0, 0, w, h).data;
+ }
+
  c.save();
  c.setTransform(1, 0, 0, 1, 0, 0);
  c.globalAlpha = 1;
  c.globalCompositeOperation = 'source-over';
  c.clearRect(0, 0, w, h);
  if (baseFoodEl) c.drawImage(baseFoodEl, 0, 0, w, h);
-
- const hasImg = !!(diy && diy.shellImg);
- const rgb = diy && diy.shellHex ? _parseDiyHex(diy.shellHex) : null;
 
  if (hasImg) {
   c.globalCompositeOperation = 'source-atop';

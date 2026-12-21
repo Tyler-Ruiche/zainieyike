@@ -4,10 +4,29 @@ let seed=9;
 function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const range=(a,b)=>a+(b-a)*rand(),pick=a=>a[floor(rand()*a.length)],clamp=(v,a=0,b=1)=>min(b,max(a,v));
 const table=Float32Array.from({length:65536},()=>rand()-.5);
+const INV32=1/4294967296;
 function noise(x,y){
  let i=floor(x),j=floor(y),u=x-i,v=y-j,k=(j*256+i)&65535;
  u*=u*(3-2*u);v*=v*(3-2*v);
  return (table[k]*(1-u)+table[k+1&65535]*u)*(1-v)+(table[k+256&65535]*(1-u)+table[k+257&65535]*u)*v
+}
+// Precomputed tileable 256×256 grain LUTs using periodic octave freqs (never touches rand()/seed).
+const roughFine=new Float32Array(65536),roughCoarse=new Float32Array(65536),roughSum=new Float32Array(65536);
+(function(){
+ const f1=154/256,c1=36/256,c2=13/256,c3=6/256;
+ for(let y=0,k=0;y<256;y++){
+  let yf=y*f1,yc1=y*c1,yc2=y*c2,yc3=y*c3;
+  for(let x=0;x<256;x++,k++){
+   let f=.8*noise(x*f1,yf),co=.77*noise(x*c1,yc1)+.82*noise(x*c2,yc2)+.9*noise(x*c3,yc3);
+   roughFine[k]=f;roughCoarse[k]=co;roughSum[k]=f+co
+  }
+ }
+})();
+function fastNoise(x,y){
+ let sx=x+65536,sy=y+65536,i=sx|0,j=sy|0,u=sx-i,v=sy-j,k=((j&255)<<8)|(i&255);
+ u*=u*(3-2*u);v*=v*(3-2*v);
+ let a=table[k],b=table[(k+1)&65535],c0=table[(k+256)&65535],d0=table[(k+257)&65535];
+ let e=a+(b-a)*u;return e+(c0+(d0-c0)*u-e)*v
 }
 function layer(scale=1,w=S,h=S){
  let el=makeCanvas();el.width=Math.round(w*scale);el.height=Math.round(h*scale);
@@ -19,31 +38,55 @@ function pixels(c,w,h){
 }
 function wood(l){
  let {el,c}=l,w=el.width,h=el.height,im=pixels(c,w,h),d=im.data;
- for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k+=4){
-  let a=x/h,b=y/h,t=(b-.35*a)*920,s=a*920;
-  t+=6*noise(s/260,t/80)+3*sin(t*.045+s*.007);
-  let grain=8*noise(s/100,t/10)+5*noise(s/24,t/1.2)+6*noise(s/6,t)+rand()*6-3+12*noise(s/240,t/90);
-  let light=clamp(1.1-1.35*hypot((x/w-.36)*min(1,w/h),b-.33)),edge=clamp(hypot((x/w-.5)*.8,b-.5)-.35)*64;
-  let shade=grain-edge+33*light-57*clamp(1-b*6-(.62-x/w)*.68)**2;
-  d[k]=224+shade;d[k+1]=184+shade+6*light;d[k+2]=148+shade+12*light;d[k+3]=255;
+ let invW=1/w,invH=1/h,aspect=w<h?w*invH:1,ws=(seed^0x51a7beef)>>>0;
+ for(let y=0,k=0;y<h;y++){
+  let b=y*invH,bt=b*920,dyL=(b-.33)*(b-.33),dyE=(b-.5)*(b-.5),edgeB=1-b*6;
+  for(let x=0;x<w;x++,k+=4){
+   let nx=x*invW,a=x*invH,s=a*920,t=bt-.35*s;
+   let i1=s/260|0,j1=t/80|0,u1=s/260-i1,v1=t/80-j1,k1=(j1*256+i1)&65535;
+   if(u1<0){i1--;u1++}if(v1<0){j1--;v1++}k1=(j1*256+i1)&65535;
+   u1*=u1*(3-2*u1);v1*=v1*(3-2*v1);
+   let n1=(table[k1]*(1-u1)+table[k1+1&65535]*u1)*(1-v1)+(table[k1+256&65535]*(1-u1)+table[k1+257&65535]*u1)*v1;
+   t+=6*n1+3*sin(t*.045+s*.007);
+   ws=(Math.imul(1664525,ws)+1013904223)>>>0;
+   let grain=8*fastNoise(s*.01,t*.1)+5*fastNoise(s*.0416667,t*.8333333)+6*fastNoise(s*.1666667,t)+ws*INV32*6-3+12*fastNoise(s*.0041667,t*.0111111);
+   let lx=(nx-.36)*aspect,ex=(nx-.5)*.8;
+   let lraw=1.1-1.35*sqrt(lx*lx+dyL);
+   let light=lraw<0?0:lraw>1?1:lraw;
+   let eraw=sqrt(ex*ex+dyE)-.35;
+   let edge=eraw<0?0:eraw>1?64:eraw*64;
+   let braw=edgeB-(.62-nx)*.68;
+   let bshade=braw<0?0:braw>1?1:braw;
+   let shade=grain-edge+33*light-57*bshade*bshade;
+   d[k]=224+shade;d[k+1]=184+shade+6*light;d[k+2]=148+shade+12*light;d[k+3]=255;
+  }
  }
  c.putImageData(im,0,0)
 }
 function darkWood(l){
  let {el,c}=l,w=el.width,h=el.height,im=pixels(c,w,h),d=im.data;
- for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k+=4){
-  let nx=x/w,ny=y/h,a=x/h,s=a*920,t=(ny-.22*a)*920;
-  let grain=3.5*noise(s/120,t/14)+2.5*noise(s/28,t/2.4)+3*noise(s/220,t/110)+rand()*2-1;
-  let rx=(nx-.5)*min(1,w/h)*1.65,ry=(ny-.46)*1.35,dist=hypot(rx,ry);
-  let glow=clamp(1-dist*1.05)**2;
-  let cyan=clamp(1-hypot((nx-.48)*min(1,w/h)*2.1,(ny-.44)*1.65))**2;
-  let rim=clamp(1-1.6*hypot((nx-.38)*min(1,w/h),ny-.28));
-  let vig=clamp(hypot((nx-.5)*.92,(ny-.5)*.9)-.3)*28;
-  let lift=glow*14+rim*6+grain-vig;
-  d[k]=20+lift+cyan*6;
-  d[k+1]=25+lift*1.12+cyan*26;
-  d[k+2]=40+lift*1.28+cyan*34+glow*10;
-  d[k+3]=255;
+ let invW=1/w,invH=1/h,aspect=w<h?w*invH:1,ws=(seed^0x2c1b3c6d)>>>0;
+ for(let y=0,k=0;y<h;y++){
+  let ny=y*invH,bt=ny*920,ry=(ny-.46)*1.35,ry2=ry*ry,cy=(ny-.44)*1.65,cy2=cy*cy;
+  let rmy=ny-.28,rmy2=rmy*rmy,vy=(ny-.5)*.9,vy2=vy*vy;
+  for(let x=0;x<w;x++,k+=4){
+   let nx=x*invW,a=x*invH,s=a*920,t=bt-.22*s;
+   ws=(Math.imul(1664525,ws)+1013904223)>>>0;
+   let grain=3.5*fastNoise(s*.0083333,t*.0714286)+2.5*fastNoise(s*.0357143,t*.4166667)+3*fastNoise(s*.0045455,t*.0090909)+ws*INV32*2-1;
+   let rx=(nx-.5)*aspect*1.65,graw=1-sqrt(rx*rx+ry2)*1.05;
+   let glow=graw<0?0:graw>1?1:graw*graw;
+   let cx=(nx-.48)*aspect*2.1,craw=1-sqrt(cx*cx+cy2);
+   let cyan=craw<0?0:craw>1?1:craw*craw;
+   let rmx=(nx-.38)*aspect,rraw=1-1.6*sqrt(rmx*rmx+rmy2);
+   let rim=rraw<0?0:rraw>1?1:rraw;
+   let vx=(nx-.5)*.92,vraw=sqrt(vx*vx+vy2)-.3;
+   let vig=vraw<0?0:vraw>1?28:vraw*28;
+   let lift=glow*14+rim*6+grain-vig;
+   d[k]=20+lift+cyan*6;
+   d[k+1]=25+lift*1.12+cyan*26;
+   d[k+2]=40+lift*1.28+cyan*34+glow*10;
+   d[k+3]=255;
+  }
  }
  c.putImageData(im,0,0)
 }
@@ -65,11 +108,33 @@ function shadow(c,blur=12,y=10,x=4,color='rgba(46,19,7,.52)'){c.shadowBlur=blur*
 function clearSh(c){c.shadowColor='transparent';c.shadowBlur=c.shadowOffsetX=c.shadowOffsetY=0}
 function roughen(l,intensity,coarse=1){
  let {el,c,scale}=l,w=el.width,im=c.getImageData(0,0,w,w),d=im.data;
- for(let y=0,k=0;y<w;y++)for(let x=0;x<w;x++,k+=4){
- if(!d[k+3])continue;
- let u=x/scale,v=y/scale,n=intensity*(rand()-.5+.8*noise(u*.6,v*.6)+coarse*(.77*noise(u*.14,v*.14)+.82*noise(u*.05,v*.05)+.9*noise(u*.022,v*.022)));
- d[k]+=n;d[k+1]+=n;d[k+2]+=n*.94
- }c.putImageData(im,0,0);return im.data
+ if(!intensity)return d;
+ let invScale=1/scale,rs=(seed^0x9e3779b9)>>>0,ux=new Uint8Array(w);
+ let half=-.5*intensity,rMul=intensity*INV32,cMul=intensity*coarse;
+ for(let x=0;x<w;x++)ux[x]=(x*invScale|0)&255;
+ if(coarse===1){
+  for(let y=0,k=0;y<w;y++){
+   let rowV=((y*invScale|0)&255)<<8;
+   for(let x=0;x<w;x++,k+=4){
+    if(!d[k+3])continue;
+    rs=(Math.imul(1664525,rs)+1013904223)>>>0;
+    let n=half+rs*rMul+intensity*roughSum[rowV|ux[x]];
+    d[k]+=n;d[k+1]+=n;d[k+2]+=n*.94
+   }
+  }
+ }else{
+  for(let y=0,k=0;y<w;y++){
+   let rowV=((y*invScale|0)&255)<<8;
+   for(let x=0;x<w;x++,k+=4){
+    if(!d[k+3])continue;
+    rs=(Math.imul(1664525,rs)+1013904223)>>>0;
+    let idx=rowV|ux[x];
+    let n=half+rs*rMul+intensity*roughFine[idx]+cMul*roughCoarse[idx];
+    d[k]+=n;d[k+1]+=n;d[k+2]+=n*.94
+   }
+  }
+ }
+ c.putImageData(im,0,0);return d
 }
 function shine(c,x,y,rx,ry,alpha=1,t=-.4){
  local(c,x,y,t,()=>{c.globalAlpha*=alpha;c.scale(rx,ry);oval(c,0,0,1,1,radial(c,0,0,1,'#ffffffed','#ffffff60','#ffffff00'))})
@@ -112,7 +177,8 @@ function fold(c,x,y,t,len,w,opacity){
  shape(c,[0,0,'Q',len*.36,m-w,len,0,'Q',len*.4,m-w*.25,0,0],lin(c,0,0,len,0,'#643b2010','#765f4e60','#46362200'))
  })
 }
-function pouch(back,front){
+const pouchCache=new Map();
+function renderPouch(back,front){
  let c=back.c;
  c.save();trace(c);shadow(c,15,23,21,'rgba(97,45,15,.49)');paint(c,'#fff8f0a1');clearSh(c);
  c.clip();c.fillStyle=lin(c,32,90,380,366,'#fffef58f','#e1cfc03b','#ffffff68','#bfad9a4b');c.fillRect(0,0,S,S);
@@ -155,8 +221,27 @@ function pouch(back,front){
  }
  if(D>1&&c.filter!==undefined){
  let copy=layer(D);copy.c.drawImage(front.el,0,0,S,S);
- c.clearRect(0,0,S,S);c.filter='blur(1.35px)';c.drawImage(copy.el,0,0,S,S);c.filter='none'
+ c.clearRect(0,0,S,S);c.filter='blur(1.35px)';c.drawImage(copy.el,0,0,S,S);c.filter='none';
+ if(copy.el.dispose)copy.el.dispose()
  }
+}
+function pouch(back,front){
+ const sc=back.scale||1,key=Math.round(sc*100);
+ if(typeof makeCanvas==='function'){
+  let cached=pouchCache.get(key);
+  if(!cached){
+   const prevSeed=seed;seed=202509;
+   const bBuf=layer(sc),fBuf=layer(sc);
+   renderPouch(bBuf,fBuf);
+   seed=prevSeed;
+   cached={back:bBuf,front:fBuf};
+   pouchCache.set(key,cached)
+  }
+  back.c.save();back.c.setTransform(1,0,0,1,0,0);back.c.drawImage(cached.back.el,0,0);back.c.restore();
+  front.c.save();front.c.setTransform(1,0,0,1,0,0);front.c.drawImage(cached.front.el,0,0);front.c.restore();
+  return
+ }
+ renderPouch(back,front)
 }
 function drawSealThread(c,style){
  if(!style||style==='none')return;

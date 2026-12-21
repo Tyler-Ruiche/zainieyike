@@ -5,8 +5,8 @@ try{topInset=max(topInset,api.getMenuButtonBoundingClientRect().bottom||0)}catch
 screenCanvas.width=Math.round(W*ratio);screenCanvas.height=Math.round(H*ratio);
 const ui=screenCanvas.getContext('2d'),U=min(W/S,(H-topInset-lower)/753),origin=(W-U*S)*.5,top=topInset/U,h=(H-lower-topInset)/U;
 const cy=top+h*.48,hy=top+max(54,h*.087),fy=top+h-45,gy=cy+min(266,(fy-cy+178)*.5);
-const ink='#3b2417',green='#185449',paperColor='#fff9e9',desk=layer(1,Math.round(W*1.5),Math.round(H*1.5));
-let screenMode='play',hidden=false,tab=0,scroll=0,controls=new Map(),pressed='',thumbs=new Map(),longTimer,deskDark=false;
+const ink='#3b2417',green='#185449',paperColor='#fff9e9',dw=Math.round(min(540,W*1.1)),dh=Math.round(dw*H/max(1,W)),desk=layer(1,dw,dh);
+let screenMode='play',hidden=false,tab=0,scroll=0,controls=new Map(),pressed='',thumbs=new Map(),longTimer,deskDark=false,deskDarkBuf=null;
 D=1.5;
 ui.scale(ratio*U,ratio*U);ui.translate(origin/U,0);ui.lineJoin='round';ui.lineCap='round';
 function isDark(){return typeof darkItems!=='undefined'&&darkItems.has(index)}
@@ -62,10 +62,13 @@ function syncDesk(){
  let dark=isDark();
  if(dark!==deskDark){
   deskDark=dark;
-  (dark&&typeof darkWood==='function'?darkWood:wood)(desk)
+  if(dark&&typeof darkWood==='function'&&!deskDarkBuf){deskDarkBuf=layer(1,dw,dh);darkWood(deskDarkBuf)}
  }
 }
-function base(){syncDesk();ui.drawImage(desk.el,-origin/U,0,W/U,H/U)}
+function base(){
+ syncDesk();
+ ui.drawImage(deskDark&&deskDarkBuf?deskDarkBuf.el:desk.el,-origin/U,0,W/U,H/U)
+}
 function redraw(now){
  if(hidden)return;
  if(screenMode==='album'){albumPage();return}

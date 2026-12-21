@@ -20,6 +20,8 @@ let shakerState = {
 let _topSeed = 0;
 let _topLastShake = 0, _topLastClink = 0, _topLastPop = 0, _topLastCrumble = 0;
 let _topLastPopBleed = 0, _topLastCaramelBleed = 0;
+const _emptyFingers = [];
+const _topSprites = Object.create(null);
 
 function parseHexRgb(hex) {
  if (!hex) return null;
@@ -136,17 +138,19 @@ function _makePoly(sides, r, ySquash) {
 
 function _makeTopping(typeId, x, y, z, vx, vy, vz, scale = 1, intact = true) {
  const meta = _topMeta(typeId);
- let r = 5, color = meta.color, accent = meta.accent, hue = range(0, 360), poly = null;
+ let r = 5, color = meta.color, accent = meta.accent, hue = range(0, 360), poly = null, palIdx = -1;
  let vrot = range(-0.14, 0.14);
 
  if (typeId === 'sesame') {
   const dark = (_topSeed++ % 2 === 0);
+  palIdx = dark ? 0 : 1;
   color = dark ? '#261e19' : '#f3e0b8';
   accent = dark ? '#7e6e60' : '#fffaf0';
   r = range(3.3, 4.5) * scale;
   vrot = range(-0.18, 0.18);
  } else if (typeId === 'popboba') {
-  const pair = pick(_popbobaPalette);
+  palIdx = floor(rand() * _popbobaPalette.length);
+  const pair = _popbobaPalette[palIdx];
   color = pair[0];
   accent = pair[1];
   r = range(6.6, 9.0) * scale;
@@ -188,8 +192,47 @@ function _makeTopping(typeId, x, y, z, vx, vy, vz, scale = 1, intact = true) {
   age: 0,
   intact,
   poly,
+  palIdx,
   phase: rand() * TAU
  };
+}
+
+function _getToppingSprite(key) {
+ if (typeof makeCanvas !== 'function') return null;
+ if (_topSprites[key]) return _topSprites[key];
+ try {
+  const sz = 52, half = 26, unit = 20;
+  const el = makeCanvas();
+  el.width = sz;
+  el.height = sz;
+  const sc = el.getContext('2d');
+  sc.translate(half, half);
+  sc.scale(unit, unit);
+  if (key === 'sesame_0' || key === 'sesame_1') {
+   const dark = key === 'sesame_0';
+   const seedPath = [-1.2, 0, 'Q', -0.12, -0.78, 1.05, 0, 'Q', -0.12, 0.78, -1.2, 0, 'Z'];
+   shape(sc, seedPath, dark ? '#261e19' : '#f3e0b8', 'rgba(20,10,4,0.28)', 0.075);
+   oval(sc, -0.18, -0.22, 0.44, 0.14, dark ? '#7e6e60' : '#fffaf0');
+  } else if (key.startsWith('popboba_')) {
+   const idx = parseInt(key.slice(8), 10);
+   const pair = _popbobaPalette[idx];
+   if (!pair) return null;
+   oval(sc, 0, 0, 1, 1, radial(sc, -0.3, -0.32, 1.28, pair[1], pair[0], pair[0]), 'rgba(255,255,255,0.45)', 0.085);
+   oval(sc, 0.24, 0.28, 0.46, 0.28, radial(sc, 0.24, 0.28, 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
+   oval(sc, -0.34, -0.36, 0.3, 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+  } else if (key === 'tapioca') {
+   oval(sc, 0, 0, 1, 1, radial(sc, -0.28, -0.32, 1.32, '#8b4e28', '#341a0f', '#160804'), 'rgba(130,72,34,0.42)', 0.078);
+   oval(sc, 0.22, 0.3, 0.45, 0.24, radial(sc, 0.22, 0.3, 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
+   oval(sc, -0.33, -0.35, 0.28, 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
+   oval(sc, 0.44, -0.18, 0.11, 0.11, 'rgba(255,232,202,0.52)');
+  } else {
+   return null;
+  }
+  _topSprites[key] = el;
+  return el;
+ } catch (_) {
+  return null;
+ }
 }
 
 function setActiveTopping(id) {
@@ -318,9 +361,10 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
  const fingersArr = Array.isArray(pts)
   ? pts
-  : (pts && typeof pts.values === 'function' ? [...pts.values()] : []);
+  : (pts && pts.size ? [...pts.values()] : _emptyFingers);
 
  const spawned = [];
+ let anyDead = false;
 
  for (let i = 0; i < toppingItems.length; i++) {
   const a = toppingItems[i];
@@ -437,6 +481,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
    if (a.type === 'popboba' && a.intact && d < a.r + 18 && ((p.depth || 0) > 0.34 || fsp > 2.2)) {
     a._dead = true;
+    anyDead = true;
     _pushSplatter({
      kind: 'juice',
      x: a.x, y: a.y,
@@ -453,6 +498,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
      const dItem = _makeTopping('popboba', a.x + cos(ang) * 4, a.y + sin(ang) * 4, range(2, 5), cos(ang) * sp, sin(ang) * sp, -range(0.4, 1.3), range(0.28, 0.44), false);
      dItem.color = a.color;
      dItem.accent = a.accent;
+     dItem.palIdx = a.palIdx;
      spawned.push(dItem);
     }
     _topPopSound(now);
@@ -489,6 +535,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
    if (a.type === 'crumble' && a.intact && d < a.r + 18 && ((p.depth || 0) > 0.36 || fsp > 2.4)) {
     a._dead = true;
+    anyDead = true;
     const crumbs = 3 + floor(rand() * 2);
     for (let k = 0; k < crumbs; k++) {
      const ang = rand() * TAU;
@@ -503,6 +550,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
    if (a.type === 'seasalt' && a.intact && d < a.r + 16 && ((p.depth || 0) > 0.42 || fsp > 2.8)) {
     a._dead = true;
+    anyDead = true;
     const flecks = 3 + floor(rand() * 2);
     for (let k = 0; k < flecks; k++) {
      const ang = rand() * TAU;
@@ -535,7 +583,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
   _confineTopping(a, bagged);
  }
 
- if (toppingItems.some(x => x._dead)) {
+ if (anyDead) {
   toppingItems = toppingItems.filter(x => !x._dead);
  }
  for (let i = 0; i < spawned.length; i++) _pushTopping(spawned[i]);
@@ -572,20 +620,37 @@ function _drawToppingItem(c, a, now) {
  c.scale(a.sx * scaleZ, a.sy * scaleZ);
 
  if (a.type === 'sesame') {
-  const seedPath = [-r * 1.2, 0, 'Q', -r * 0.12, -r * 0.78, r * 1.05, 0, 'Q', -r * 0.12, r * 0.78, -r * 1.2, 0, 'Z'];
-  shape(c, seedPath, a.color, 'rgba(20,10,4,0.28)', 0.5);
-  oval(c, -r * 0.18, -r * 0.22, r * 0.44, r * 0.14, a.accent);
+  const spKey = a.color === '#261e19' ? 'sesame_0' : (a.color === '#f3e0b8' ? 'sesame_1' : null);
+  const sp = spKey ? _getToppingSprite(spKey) : null;
+  if (sp) {
+   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+  } else {
+   const seedPath = [-r * 1.2, 0, 'Q', -r * 0.12, -r * 0.78, r * 1.05, 0, 'Q', -r * 0.12, r * 0.78, -r * 1.2, 0, 'Z'];
+   shape(c, seedPath, a.color, 'rgba(20,10,4,0.28)', 0.5);
+   oval(c, -r * 0.18, -r * 0.22, r * 0.44, r * 0.14, a.accent);
+  }
  } else if (a.type === 'popboba') {
   c.globalAlpha = a.intact ? 0.92 : 0.84;
-  oval(c, 0, 0, r, r, radial(c, -r * 0.3, -r * 0.32, r * 1.28, a.accent, a.color, a.color), 'rgba(255,255,255,0.45)', 0.7);
-  // Warm internal caustic glow opposite the light source.
-  oval(c, r * 0.24, r * 0.28, r * 0.46, r * 0.28, radial(c, r * 0.24, r * 0.28, r * 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
-  oval(c, -r * 0.34, -r * 0.36, r * 0.3, r * 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+  const canSprite = typeof a.palIdx === 'number' && a.palIdx >= 0 && _popbobaPalette[a.palIdx] && _popbobaPalette[a.palIdx][0] === a.color;
+  const sp = canSprite ? _getToppingSprite('popboba_' + a.palIdx) : null;
+  if (sp) {
+   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+  } else {
+   oval(c, 0, 0, r, r, radial(c, -r * 0.3, -r * 0.32, r * 1.28, a.accent, a.color, a.color), 'rgba(255,255,255,0.45)', 0.7);
+   // Warm internal caustic glow opposite the light source.
+   oval(c, r * 0.24, r * 0.28, r * 0.46, r * 0.28, radial(c, r * 0.24, r * 0.28, r * 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
+   oval(c, -r * 0.34, -r * 0.36, r * 0.3, r * 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+  }
  } else if (a.type === 'tapioca') {
-  oval(c, 0, 0, r, r, radial(c, -r * 0.28, -r * 0.32, r * 1.32, '#8b4e28', a.color, '#160804'), 'rgba(130,72,34,0.42)', 0.65);
-  oval(c, r * 0.22, r * 0.3, r * 0.45, r * 0.24, radial(c, r * 0.22, r * 0.3, r * 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
-  oval(c, -r * 0.33, -r * 0.35, r * 0.28, r * 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
-  oval(c, r * 0.44, -r * 0.18, r * 0.11, r * 0.11, 'rgba(255,232,202,0.52)');
+  const sp = _getToppingSprite('tapioca');
+  if (sp) {
+   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+  } else {
+   oval(c, 0, 0, r, r, radial(c, -r * 0.28, -r * 0.32, r * 1.32, '#8b4e28', a.color, '#160804'), 'rgba(130,72,34,0.42)', 0.65);
+   oval(c, r * 0.22, r * 0.3, r * 0.45, r * 0.24, radial(c, r * 0.22, r * 0.3, r * 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
+   oval(c, -r * 0.33, -r * 0.35, r * 0.28, r * 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
+   oval(c, r * 0.44, -r * 0.18, r * 0.11, r * 0.11, 'rgba(255,232,202,0.52)');
+  }
  } else if (a.type === 'crumble') {
   shape(c, a.poly, lin(c, -r, -r, r, r, a.accent, a.color, '#7a410b'), 'rgba(72,36,8,0.45)', 0.7);
   if (a.poly.length >= 6) {
@@ -627,12 +692,18 @@ function drawToppings(c, now) {
   c.translate(s.x, s.y);
   c.rotate(s.rot);
   if (s.kind === 'caramel') {
-   c.globalAlpha = 0.44 * fade;
-   oval(c, 0, 0, s.r * 1.45, s.r * 0.56, radial(c, -s.r * 0.2, -s.r * 0.1, s.r * 1.4, '#8d4c20', '#441f0c', 'rgba(68,31,12,0)'));
-   oval(c, -s.r * 0.28, -s.r * 0.14, s.r * 0.48, s.r * 0.14, 'rgba(255,228,188,0.52)');
+   c.globalAlpha = 0.26 * fade;
+   oval(c, 0, 0, s.r * 1.45, s.r * 0.56, '#441f0c');
+   c.globalAlpha = 0.42 * fade;
+   oval(c, -s.r * 0.14, -s.r * 0.06, s.r * 0.96, s.r * 0.36, '#8d4c20');
+   c.globalAlpha = 0.48 * fade;
+   oval(c, -s.r * 0.28, -s.r * 0.14, s.r * 0.48, s.r * 0.14, 'rgba(255,228,188,0.8)');
   } else {
+   c.globalAlpha = 0.42 * fade;
+   oval(c, 0, 0, s.r, s.r * 0.88, s.color);
+   c.globalAlpha = 0.36 * fade;
+   oval(c, -s.r * 0.14, -s.r * 0.14, s.r * 0.66, s.r * 0.58, s.accent);
    c.globalAlpha = 0.68 * fade;
-   oval(c, 0, 0, s.r, s.r * 0.88, radial(c, -s.r * 0.2, -s.r * 0.2, s.r * 1.05, s.accent, s.color, 'rgba(255,255,255,0)'));
    oval(c, s.r * 0.72, s.r * 0.18, s.r * 0.2, s.r * 0.16, s.color);
    oval(c, -s.r * 0.64, -s.r * 0.34, s.r * 0.16, s.r * 0.14, s.color);
    oval(c, -s.r * 0.28, -s.r * 0.3, s.r * 0.32, s.r * 0.14, 'rgba(255,255,255,0.72)', null, 0, -0.5);
@@ -707,12 +778,9 @@ function drawShaker(t, now) {
  t.translate(shakerState.x + jX, shakerState.y + jY);
  t.rotate(drawTilt);
 
- // Rounded 2.5D glass jar body.
- t.save();
- shadow(t, 8, 8, 3, 'rgba(28,16,10,0.34)');
+ // Rounded 2.5D glass jar body (offset shadow rect avoids expensive shadowBlur per frame).
+ rect(t, -20, -10, 46, 52, 11, 'rgba(28,16,10,0.16)');
  rect(t, -23, -17, 46, 52, 11, lin(t, -23, -17, 23, 35, 'rgba(245,252,255,0.68)', 'rgba(214,234,244,0.32)', 'rgba(242,250,255,0.58)'));
- clearSh(t);
- t.restore();
 
  // Fill visible topping particles inside bottle cavity (~65% height).
  t.save();

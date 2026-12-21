@@ -10,6 +10,8 @@ function createSquishyEngine(opts){
  let beatCanvas = opts.beatCanvas || null;
  let woodCanvas = opts.woodCanvas || null;
  let destroyed = false, deskDark = null, woodDrawn = false, lastTriedSize = -1;
+ let woodCache = null, darkWoodCache = null, woodCacheW = 0, woodCacheH = 0;
+ let touchWasDrawn = true, beatWasDrawn = true;
  const thumbCache = new Map();
  function makeCanvas(w, h){
   const cw = Math.max(1, Math.round(w || 432));
@@ -47,28 +49,36 @@ function createSquishyEngine(opts){
  }
  function showHint(s){if(opts.onHint)opts.onHint(String(s || ''))}
  function notify(s){if(opts.onToast)opts.onToast(String(s || ''))}
+ function disposeWoodCaches(){
+  if(woodCache && woodCache.dispose)woodCache.dispose();
+  if(darkWoodCache && darkWoodCache.dispose)darkWoodCache.dispose();
+  woodCache = null;darkWoodCache = null;woodCacheW = 0;woodCacheH = 0
+ }
  function syncWood(force){
   if(!woodCanvas || typeof woodCanvas.getContext !== 'function')return;
   const dark = typeof darkItems !== 'undefined' && darkItems.has(index);
-  if(!force && woodDrawn && deskDark === dark)return;
-  deskDark = dark;woodDrawn = true;
   const w = Math.max(1, Math.round(woodCanvas.width || opts.windowWidth || 375));
   const h = Math.max(1, Math.round(woodCanvas.height || opts.windowHeight || 667));
+  if(w !== woodCacheW || h !== woodCacheH){
+   disposeWoodCaches();woodCacheW = w;woodCacheH = h;woodDrawn = false
+  }
+  if(!force && woodDrawn && deskDark === dark)return;
+  deskDark = dark;woodDrawn = true;
   const wctx = woodCanvas.getContext('2d');
   if(!wctx)return;
-  const drawFn = dark && typeof darkWood === 'function' ? darkWood : wood;
-  const scale = Math.min(1, 540 / Math.max(1, w), 960 / Math.max(1, h));
-  const lw = Math.max(1, Math.round(w * scale)), lh = Math.max(1, Math.round(h * scale));
-  if(lw === w && lh === h){
-   drawFn({ el: woodCanvas, c: wctx })
-  }else{
+  let cached = dark ? darkWoodCache : woodCache;
+  if(!cached){
+   const drawFn = dark && typeof darkWood === 'function' ? darkWood : wood;
+   const scale = Math.min(1, 540 / Math.max(1, w), 960 / Math.max(1, h));
+   const lw = Math.max(1, Math.round(w * scale)), lh = Math.max(1, Math.round(h * scale));
    const tmp = makeCanvas(lw, lh);tmp.width = lw;tmp.height = lh;
    const tc = tmp.getContext('2d');
    drawFn({ el: tmp, c: tc });
-   wctx.save();wctx.setTransform(1, 0, 0, 1, 0, 0);wctx.clearRect(0, 0, w, h);
-   wctx.drawImage(tmp, 0, 0, w, h);wctx.restore();
-   if(tmp.dispose)tmp.dispose()
+   if(dark)darkWoodCache = tmp;else woodCache = tmp;
+   cached = tmp
   }
+  wctx.save();wctx.setTransform(1, 0, 0, 1, 0, 0);wctx.clearRect(0, 0, w, h);
+  wctx.drawImage(cached, 0, 0, w, h);wctx.restore()
  }
  function getFullOrder(){
   const w2 = typeof wave2Order !== 'undefined' ? wave2Order : [];
@@ -133,24 +143,50 @@ function createSquishyEngine(opts){
    const sScale = (screenCanvas.width || S) / S;
    const tctx = touchCanvas && typeof touchCanvas.getContext === 'function' ? touchCanvas.getContext('2d') : sctx;
    const tScale = touchCanvas && touchCanvas !== screenCanvas ? ((touchCanvas.width || S) / S) : sScale;
+   const touchEmpty = tctx !== sctx && typeof isTouchLayerEmpty === 'function' && isTouchLayerEmpty(tNow);
    sctx.save();sctx.setTransform(sScale, 0, 0, sScale, 0, 0);sctx.clearRect(0, 0, S, S);
    if(tctx !== sctx){
-    tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);tctx.clearRect(0, 0, S, S)
+    if(touchEmpty){
+     if(touchWasDrawn){
+      tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);tctx.clearRect(0, 0, S, S);tctx.restore();
+      touchWasDrawn = false
+     }
+    }else{
+     tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);tctx.clearRect(0, 0, S, S);
+     touchWasDrawn = true
+    }
    }
-   render(sctx, tctx, tNow);
-   if(tctx !== sctx)tctx.restore();
+   if(touchEmpty && tctx !== sctx){
+    tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);
+    render(sctx, tctx, tNow);
+    tctx.restore()
+   }else{
+    render(sctx, tctx, tNow);
+    if(tctx !== sctx)tctx.restore()
+   }
    sctx.restore()
   }
   if(beatCanvas && typeof beatCanvas.getContext === 'function' && index >= 24){
    const bctx = beatCanvas.getContext('2d');
    const bx = (beatCanvas.width || 206) / 206, by = (beatCanvas.height || 28) / 28;
-   bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
-   beat(bctx, 103, 14, tNow);
-   bctx.restore()
+   if(typeof beatLog !== 'undefined' && beatLog.length === 0){
+    if(beatWasDrawn){
+     bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
+     beat(bctx, 103, 14, tNow);
+     bctx.restore();
+     beatWasDrawn = false
+    }
+   }else{
+    bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
+    beat(bctx, 103, 14, tNow);
+    bctx.restore();
+    beatWasDrawn = true
+   }
   }
   if(tried.size !== lastTriedSize)emitState()
  }
  function refresh(){
+  beatWasDrawn = true;touchWasDrawn = true;
   syncWood(false);
   redraw(Date.now());
   wake();
@@ -178,10 +214,29 @@ let seed=9;
 function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const range=(a,b)=>a+(b-a)*rand(),pick=a=>a[floor(rand()*a.length)],clamp=(v,a=0,b=1)=>min(b,max(a,v));
 const table=Float32Array.from({length:65536},()=>rand()-.5);
+const INV32=1/4294967296;
 function noise(x,y){
  let i=floor(x),j=floor(y),u=x-i,v=y-j,k=(j*256+i)&65535;
  u*=u*(3-2*u);v*=v*(3-2*v);
  return (table[k]*(1-u)+table[k+1&65535]*u)*(1-v)+(table[k+256&65535]*(1-u)+table[k+257&65535]*u)*v
+}
+// Precomputed tileable 256×256 grain LUTs using periodic octave freqs (never touches rand()/seed).
+const roughFine=new Float32Array(65536),roughCoarse=new Float32Array(65536),roughSum=new Float32Array(65536);
+(function(){
+ const f1=154/256,c1=36/256,c2=13/256,c3=6/256;
+ for(let y=0,k=0;y<256;y++){
+  let yf=y*f1,yc1=y*c1,yc2=y*c2,yc3=y*c3;
+  for(let x=0;x<256;x++,k++){
+   let f=.8*noise(x*f1,yf),co=.77*noise(x*c1,yc1)+.82*noise(x*c2,yc2)+.9*noise(x*c3,yc3);
+   roughFine[k]=f;roughCoarse[k]=co;roughSum[k]=f+co
+  }
+ }
+})();
+function fastNoise(x,y){
+ let sx=x+65536,sy=y+65536,i=sx|0,j=sy|0,u=sx-i,v=sy-j,k=((j&255)<<8)|(i&255);
+ u*=u*(3-2*u);v*=v*(3-2*v);
+ let a=table[k],b=table[(k+1)&65535],c0=table[(k+256)&65535],d0=table[(k+257)&65535];
+ let e=a+(b-a)*u;return e+(c0+(d0-c0)*u-e)*v
 }
 function layer(scale=1,w=S,h=S){
  let el=makeCanvas();el.width=Math.round(w*scale);el.height=Math.round(h*scale);
@@ -193,31 +248,55 @@ function pixels(c,w,h){
 }
 function wood(l){
  let {el,c}=l,w=el.width,h=el.height,im=pixels(c,w,h),d=im.data;
- for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k+=4){
-  let a=x/h,b=y/h,t=(b-.35*a)*920,s=a*920;
-  t+=6*noise(s/260,t/80)+3*sin(t*.045+s*.007);
-  let grain=8*noise(s/100,t/10)+5*noise(s/24,t/1.2)+6*noise(s/6,t)+rand()*6-3+12*noise(s/240,t/90);
-  let light=clamp(1.1-1.35*hypot((x/w-.36)*min(1,w/h),b-.33)),edge=clamp(hypot((x/w-.5)*.8,b-.5)-.35)*64;
-  let shade=grain-edge+33*light-57*clamp(1-b*6-(.62-x/w)*.68)**2;
-  d[k]=224+shade;d[k+1]=184+shade+6*light;d[k+2]=148+shade+12*light;d[k+3]=255;
+ let invW=1/w,invH=1/h,aspect=w<h?w*invH:1,ws=(seed^0x51a7beef)>>>0;
+ for(let y=0,k=0;y<h;y++){
+  let b=y*invH,bt=b*920,dyL=(b-.33)*(b-.33),dyE=(b-.5)*(b-.5),edgeB=1-b*6;
+  for(let x=0;x<w;x++,k+=4){
+   let nx=x*invW,a=x*invH,s=a*920,t=bt-.35*s;
+   let i1=s/260|0,j1=t/80|0,u1=s/260-i1,v1=t/80-j1,k1=(j1*256+i1)&65535;
+   if(u1<0){i1--;u1++}if(v1<0){j1--;v1++}k1=(j1*256+i1)&65535;
+   u1*=u1*(3-2*u1);v1*=v1*(3-2*v1);
+   let n1=(table[k1]*(1-u1)+table[k1+1&65535]*u1)*(1-v1)+(table[k1+256&65535]*(1-u1)+table[k1+257&65535]*u1)*v1;
+   t+=6*n1+3*sin(t*.045+s*.007);
+   ws=(Math.imul(1664525,ws)+1013904223)>>>0;
+   let grain=8*fastNoise(s*.01,t*.1)+5*fastNoise(s*.0416667,t*.8333333)+6*fastNoise(s*.1666667,t)+ws*INV32*6-3+12*fastNoise(s*.0041667,t*.0111111);
+   let lx=(nx-.36)*aspect,ex=(nx-.5)*.8;
+   let lraw=1.1-1.35*sqrt(lx*lx+dyL);
+   let light=lraw<0?0:lraw>1?1:lraw;
+   let eraw=sqrt(ex*ex+dyE)-.35;
+   let edge=eraw<0?0:eraw>1?64:eraw*64;
+   let braw=edgeB-(.62-nx)*.68;
+   let bshade=braw<0?0:braw>1?1:braw;
+   let shade=grain-edge+33*light-57*bshade*bshade;
+   d[k]=224+shade;d[k+1]=184+shade+6*light;d[k+2]=148+shade+12*light;d[k+3]=255;
+  }
  }
  c.putImageData(im,0,0)
 }
 function darkWood(l){
  let {el,c}=l,w=el.width,h=el.height,im=pixels(c,w,h),d=im.data;
- for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k+=4){
-  let nx=x/w,ny=y/h,a=x/h,s=a*920,t=(ny-.22*a)*920;
-  let grain=3.5*noise(s/120,t/14)+2.5*noise(s/28,t/2.4)+3*noise(s/220,t/110)+rand()*2-1;
-  let rx=(nx-.5)*min(1,w/h)*1.65,ry=(ny-.46)*1.35,dist=hypot(rx,ry);
-  let glow=clamp(1-dist*1.05)**2;
-  let cyan=clamp(1-hypot((nx-.48)*min(1,w/h)*2.1,(ny-.44)*1.65))**2;
-  let rim=clamp(1-1.6*hypot((nx-.38)*min(1,w/h),ny-.28));
-  let vig=clamp(hypot((nx-.5)*.92,(ny-.5)*.9)-.3)*28;
-  let lift=glow*14+rim*6+grain-vig;
-  d[k]=20+lift+cyan*6;
-  d[k+1]=25+lift*1.12+cyan*26;
-  d[k+2]=40+lift*1.28+cyan*34+glow*10;
-  d[k+3]=255;
+ let invW=1/w,invH=1/h,aspect=w<h?w*invH:1,ws=(seed^0x2c1b3c6d)>>>0;
+ for(let y=0,k=0;y<h;y++){
+  let ny=y*invH,bt=ny*920,ry=(ny-.46)*1.35,ry2=ry*ry,cy=(ny-.44)*1.65,cy2=cy*cy;
+  let rmy=ny-.28,rmy2=rmy*rmy,vy=(ny-.5)*.9,vy2=vy*vy;
+  for(let x=0;x<w;x++,k+=4){
+   let nx=x*invW,a=x*invH,s=a*920,t=bt-.22*s;
+   ws=(Math.imul(1664525,ws)+1013904223)>>>0;
+   let grain=3.5*fastNoise(s*.0083333,t*.0714286)+2.5*fastNoise(s*.0357143,t*.4166667)+3*fastNoise(s*.0045455,t*.0090909)+ws*INV32*2-1;
+   let rx=(nx-.5)*aspect*1.65,graw=1-sqrt(rx*rx+ry2)*1.05;
+   let glow=graw<0?0:graw>1?1:graw*graw;
+   let cx=(nx-.48)*aspect*2.1,craw=1-sqrt(cx*cx+cy2);
+   let cyan=craw<0?0:craw>1?1:craw*craw;
+   let rmx=(nx-.38)*aspect,rraw=1-1.6*sqrt(rmx*rmx+rmy2);
+   let rim=rraw<0?0:rraw>1?1:rraw;
+   let vx=(nx-.5)*.92,vraw=sqrt(vx*vx+vy2)-.3;
+   let vig=vraw<0?0:vraw>1?28:vraw*28;
+   let lift=glow*14+rim*6+grain-vig;
+   d[k]=20+lift+cyan*6;
+   d[k+1]=25+lift*1.12+cyan*26;
+   d[k+2]=40+lift*1.28+cyan*34+glow*10;
+   d[k+3]=255;
+  }
  }
  c.putImageData(im,0,0)
 }
@@ -239,11 +318,33 @@ function shadow(c,blur=12,y=10,x=4,color='rgba(46,19,7,.52)'){c.shadowBlur=blur*
 function clearSh(c){c.shadowColor='transparent';c.shadowBlur=c.shadowOffsetX=c.shadowOffsetY=0}
 function roughen(l,intensity,coarse=1){
  let {el,c,scale}=l,w=el.width,im=c.getImageData(0,0,w,w),d=im.data;
- for(let y=0,k=0;y<w;y++)for(let x=0;x<w;x++,k+=4){
- if(!d[k+3])continue;
- let u=x/scale,v=y/scale,n=intensity*(rand()-.5+.8*noise(u*.6,v*.6)+coarse*(.77*noise(u*.14,v*.14)+.82*noise(u*.05,v*.05)+.9*noise(u*.022,v*.022)));
- d[k]+=n;d[k+1]+=n;d[k+2]+=n*.94
- }c.putImageData(im,0,0);return im.data
+ if(!intensity)return d;
+ let invScale=1/scale,rs=(seed^0x9e3779b9)>>>0,ux=new Uint8Array(w);
+ let half=-.5*intensity,rMul=intensity*INV32,cMul=intensity*coarse;
+ for(let x=0;x<w;x++)ux[x]=(x*invScale|0)&255;
+ if(coarse===1){
+  for(let y=0,k=0;y<w;y++){
+   let rowV=((y*invScale|0)&255)<<8;
+   for(let x=0;x<w;x++,k+=4){
+    if(!d[k+3])continue;
+    rs=(Math.imul(1664525,rs)+1013904223)>>>0;
+    let n=half+rs*rMul+intensity*roughSum[rowV|ux[x]];
+    d[k]+=n;d[k+1]+=n;d[k+2]+=n*.94
+   }
+  }
+ }else{
+  for(let y=0,k=0;y<w;y++){
+   let rowV=((y*invScale|0)&255)<<8;
+   for(let x=0;x<w;x++,k+=4){
+    if(!d[k+3])continue;
+    rs=(Math.imul(1664525,rs)+1013904223)>>>0;
+    let idx=rowV|ux[x];
+    let n=half+rs*rMul+intensity*roughFine[idx]+cMul*roughCoarse[idx];
+    d[k]+=n;d[k+1]+=n;d[k+2]+=n*.94
+   }
+  }
+ }
+ c.putImageData(im,0,0);return d
 }
 function shine(c,x,y,rx,ry,alpha=1,t=-.4){
  local(c,x,y,t,()=>{c.globalAlpha*=alpha;c.scale(rx,ry);oval(c,0,0,1,1,radial(c,0,0,1,'#ffffffed','#ffffff60','#ffffff00'))})
@@ -286,7 +387,8 @@ function fold(c,x,y,t,len,w,opacity){
  shape(c,[0,0,'Q',len*.36,m-w,len,0,'Q',len*.4,m-w*.25,0,0],lin(c,0,0,len,0,'#643b2010','#765f4e60','#46362200'))
  })
 }
-function pouch(back,front){
+const pouchCache=new Map();
+function renderPouch(back,front){
  let c=back.c;
  c.save();trace(c);shadow(c,15,23,21,'rgba(97,45,15,.49)');paint(c,'#fff8f0a1');clearSh(c);
  c.clip();c.fillStyle=lin(c,32,90,380,366,'#fffef58f','#e1cfc03b','#ffffff68','#bfad9a4b');c.fillRect(0,0,S,S);
@@ -329,8 +431,27 @@ function pouch(back,front){
  }
  if(D>1&&c.filter!==undefined){
  let copy=layer(D);copy.c.drawImage(front.el,0,0,S,S);
- c.clearRect(0,0,S,S);c.filter='blur(1.35px)';c.drawImage(copy.el,0,0,S,S);c.filter='none'
+ c.clearRect(0,0,S,S);c.filter='blur(1.35px)';c.drawImage(copy.el,0,0,S,S);c.filter='none';
+ if(copy.el.dispose)copy.el.dispose()
  }
+}
+function pouch(back,front){
+ const sc=back.scale||1,key=Math.round(sc*100);
+ if(typeof makeCanvas==='function'){
+  let cached=pouchCache.get(key);
+  if(!cached){
+   const prevSeed=seed;seed=202509;
+   const bBuf=layer(sc),fBuf=layer(sc);
+   renderPouch(bBuf,fBuf);
+   seed=prevSeed;
+   cached={back:bBuf,front:fBuf};
+   pouchCache.set(key,cached)
+  }
+  back.c.save();back.c.setTransform(1,0,0,1,0,0);back.c.drawImage(cached.back.el,0,0);back.c.restore();
+  front.c.save();front.c.setTransform(1,0,0,1,0,0);front.c.drawImage(cached.front.el,0,0);front.c.restore();
+  return
+ }
+ renderPouch(back,front)
 }
 function drawSealThread(c,style){
  if(!style||style==='none')return;
@@ -469,15 +590,27 @@ function applyShellDiy(baseFoodEl, outFoodLayer, diy) {
  const c = outFoodLayer.c;
  const w = outEl.width;
  const h = outEl.height;
+ const hasImg = !!(diy && diy.shellImg);
+ const rgb = diy && diy.shellHex ? _parseDiyHex(diy.shellHex) : null;
+
+ // Fast path when no shell image or color tint is active.
+ if (!hasImg && !rgb) {
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = 'source-over';
+  c.clearRect(0, 0, w, h);
+  if (baseFoodEl) c.drawImage(baseFoodEl, 0, 0, w, h);
+  c.restore();
+  return c.getImageData(0, 0, w, h).data;
+ }
+
  c.save();
  c.setTransform(1, 0, 0, 1, 0, 0);
  c.globalAlpha = 1;
  c.globalCompositeOperation = 'source-over';
  c.clearRect(0, 0, w, h);
  if (baseFoodEl) c.drawImage(baseFoodEl, 0, 0, w, h);
-
- const hasImg = !!(diy && diy.shellImg);
- const rgb = diy && diy.shellHex ? _parseDiyHex(diy.shellHex) : null;
 
  if (hasImg) {
   c.globalCompositeOperation = 'source-atop';
@@ -1510,11 +1643,25 @@ function interior(id){
  c.fillStyle=radial(c,183,154,228,...pal);c.fillRect(0,0,S,S);
  if(id===17)for(let z of zones)ball(c,z.x,z.y,64,67,['#fff1b8','#efd181','#da9c39','#85511c']);
  if([2,5,14,26,35].includes(id)){
- for(let i=0;i<7200;i++){
- let x=range(48,380),y=range(63,375),r=range(.4,2.1);
- let cols=id===35?['#fff5f8a6','#b9738c48','#f2ccd980','#7d425a30']:['#8d480647','#fffadc91','#6e410828','#fffdc34d'];
- oval(c,x,y,r*(id===14?5:1.4),r,pick(cols),null,0,-.62)
- }}
+ const cols=id===35?['#fff5f8a6','#b9738c48','#f2ccd980','#7d425a30']:['#8d480647','#fffadc91','#6e410828','#fffdc34d'];
+ const ax=id===14?5:1.4,useEl=typeof c.ellipse==='function',ca=cos(-.62),sa=sin(-.62);
+ const count=2200,per=count/cols.length;
+ if(useEl){
+  for(let ci=0;ci<cols.length;ci++){
+   c.fillStyle=cols[ci];c.beginPath();
+   for(let i=0;i<per;i++){
+    let x=range(48,380),y=range(63,375),r=range(.5,2.2),rx=r*ax;
+    c.moveTo(x+rx*ca,y+rx*sa);c.ellipse(x,y,rx,r,-.62,0,TAU)
+   }
+   c.fill()
+  }
+ }else{
+  for(let i=0;i<count;i++){
+   let x=range(48,380),y=range(63,375),r=range(.5,2.2),rx=r*ax;
+   c.fillStyle=cols[i&3];c.fillRect(x-rx*.7,y-r*.7,rx*1.4,r*1.4)
+  }
+ }
+ }
  if(id===32){
   for(let i=0;i<5;i++)shape(c,[74,124+i*48,'Q',216,154+i*42,356,118+i*52],null,i%2?'#fffef288':'#d99c2838',16);
   dust(c,216,216,155,220,['#fff5cc','#d48e24','#a65812'],2.1);
@@ -7414,8 +7561,14 @@ registerExtraItems([
 // A smooth surface is reconstructed from the parcels after the contact solve.
 const N=216,NN=N*N,field=()=>new Float32Array(NN);
 const stain=field(),depth=field(),mixing=field(),foam=field(),gloss=field();
+const velX=field(),velY=field(),foamBase=field(),glossBase=field();
 const mixR=field(),mixG=field(),mixB=field();
 const stainR=field(),stainG=field(),stainB=field();
+const _svOut={vx:0,vy:0,depth:0};
+for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
+ foamBase[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
+ glossBase[k]=noise(x*.049,y*.065)
+}
 function blendPigment(r1,g1,b1,r2,g2,b2,t){
  let s=1-t;
  return [clamp(r1*s+r2*t,0,255),clamp(g1*s+g2*t,0,255),clamp(b1*s+b2*t,0,255)]
@@ -7536,20 +7689,22 @@ function injectColorDrops(x,y,rgb,count=10,radius=24){
  if(drops.length)drawSurface(1)
 }
 function drawSurface(step){
- depth.fill(0);mixing.fill(0);mixR.fill(0);mixG.fill(0);mixB.fill(0);
+ depth.fill(0);mixing.fill(0);mixR.fill(0);mixG.fill(0);mixB.fill(0);velX.fill(0);velY.fill(0);
  let visc=(typeof diyState!=='undefined'&&diyState.viscosity!==undefined)?diyState.viscosity:1;
  let dome=visc===0?.93:visc===2?1.12:1.04;
+ let tall=index===0?.79:(mode==='chicken'||mode==='tanghulu'||mode==='melon'||mode==='ramune'||mode==='cornrib'||mode==='taro'||mode==='jelly')?.95:.91;
  for(let p of drops){
- let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68*dome;
- let ry=rx*(index===0?.79:(mode==='chicken'||mode==='tanghulu'||mode==='melon'||mode==='ramune'||mode==='cornrib'||mode==='taro'||mode==='jelly')?.95:.91);
+ let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68*dome,invRx=1/rx,invRy=1/(rx*tall),ry=rx*tall;
  let cx=p.x*.5,cy=p.y*.5,fromX=max(1,floor(cx-rx)),toX=min(N-2,Math.ceil(cx+rx)),fromY=max(1,floor(cy-ry)),toY=min(N-2,Math.ceil(cy+ry));
- let wave=1+.048*sin(p.age*.0065+p.m*6.283)*(abs(p.vx)+abs(p.vy)>.12?1:.35);
+ let pvx=p.vx,pvy=p.vy,pcr=p.cr,pcg=p.cg,pcb=p.cb,pm=p.m;
+ let wave=.82*(1+.048*sin(p.age*.0065+pm*6.283)*(abs(pvx)+abs(pvy)>.12?1:.35));
  for(let j=fromY;j<=toY;j++){
- let w=1-((j-cy)/ry)**2;
+ let dyN=(j-cy)*invRy,w=1-dyN*dyN;
  for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
- let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.088;if(v<=0)continue;
- let h=v*v*.82*wave;depth[k]+=h;mixing[k]+=h*p.m;
- mixR[k]+=h*p.cr;mixG[k]+=h*p.cg;mixB[k]+=h*p.cb
+ let dxN=(i-cx)*invRx,v=w-dxN*dxN+foam[k]*.33+gloss[k]*.088;if(v<=0)continue;
+ let h=v*v*wave;depth[k]+=h;mixing[k]+=h*pm;
+ mixR[k]+=h*pcr;mixG[k]+=h*pcg;mixB[k]+=h*pcb;
+ velX[k]+=h*pvx;velY[k]+=h*pvy
  }}
  }
 }
@@ -7578,30 +7733,38 @@ function moveFluid(now,ms){
  let gravMul=visc===0?1.25:visc===2?.52:.88;
  let coh=visc===0?.075:visc===2?.34:.23;
  let memMul=visc===0?.82:visc===2?1.36:1.18;
- let rangeSqMul=visc===0?4.6:visc===2?6.4:5.5;
+ let rangeSqMul=visc===0?4.6:visc===2?6.4:5.5,rangeMul=sqrt(rangeSqMul);
+ let friction=Math.pow(frBase+.09*flow,step);
+ let grav=(unbagged?.075:.137)*flow*gravMul*step;
+ let fGrip=visc===2?.62:.54;
+ let maxV=0,minAge=1e9,hadPockets=pockets.length>0;
  for(let a of drops){
  a.age+=ms;
- let friction=Math.pow(frBase+.09*flow,step);
+ if(a.age<minAge)minAge=a.age;
  a.vx*=friction;a.vy*=friction;
- a.vy+=(unbagged?.075:.137)*flow*gravMul*step*clamp(1-a.age/1150);
+ a.vy+=grav*clamp(1-a.age/1150);
  for(let p of fingers.values()){
  let x=a.x-p.x,y=a.y-p.y,d=sqrt(x*x+y*y)+.04,q=clamp(1-d/93);
  let eff=q*q*(.35+flow*.58)/step;
- a.vx+=p.speedX*eff*(visc===2?.62:.54);a.vy+=p.speedY*eff*(visc===2?.62:.54);
+ a.vx+=p.speedX*eff*fGrip;a.vy+=p.speedY*eff*fGrip;
  let press=clamp(1-d/41)*.38*p.depth*step*clamp(1-(now-(p.opened||p.born))/480);
  a.vx+=press*x/d;a.vy+=press*y/d
  }
  }
- for(let i=0;i<drops.length;i++){
- let a=drops[i];
- for(let j=i+1;j<drops.length;j++){
- let b=drops[j],x=a.x-b.x,y=a.y-b.y,r=(a.r+b.r)*.491;
- let sq=x*x+y*y;if(sq>r*r*rangeSqMul)continue;
+ let dn=drops.length;
+ for(let i=0;i<dn;i++){
+ let a=drops[i],ax=a.x,ay=a.y,ar=a.r;
+ for(let j=i+1;j<dn;j++){
+ let b=drops[j],r=(ar+b.r)*.491,rMax=r*rangeMul;
+ let x=ax-b.x;if(x>rMax||x<-rMax)continue;
+ let y=ay-b.y;if(y>rMax||y<-rMax)continue;
+ let sq=x*x+y*y;if(sq>rMax*rMax)continue;
  let d=sqrt(sq)+.05,q=clamp((r-d)/r,-.28,.89);
  let f=q*(q>0?.48:coh)*step/d,dx=x*f,dy=y*f;
  a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
  if(d<r*1.55){
-  let relV=hypot(a.vx-b.vx,a.vy-b.vy),w=clamp(1-d/(r*1.55));
+  let dvx=a.vx-b.vx,dvy=a.vy-b.vy;
+  let relV=sqrt(dvx*dvx+dvy*dvy),w=clamp(1-d/(r*1.55));
   let rate=clamp((.004+relV*.018)*w*step,.002,.065)*.5;
   let dr=(b.cr-a.cr)*rate,dg=(b.cg-a.cg)*rate,db=(b.cb-a.cb)*rate;
   a.cr+=dr;a.cg+=dg;a.cb+=db;
@@ -7609,10 +7772,12 @@ function moveFluid(now,ms){
  }
  }}
  for(let a of drops){
+ let spd=abs(a.vx)+abs(a.vy);if(spd>maxV)maxV=spd;
  let s=min(1,12/(.01+sqrt(a.vx*a.vx+a.vy*a.vy)));
  a.x+=a.vx*s*step;a.y+=a.vy*s*step;
  confine(a,2+a.r*.48,step)
  }
+ if(!hadPockets&&fingers.size===0&&maxV<.015&&minAge>145)return;
  drawSurface(step);
  // A thin coating sticks to the food, bridging separated streams.
  let memory=(({egg:.38,peach:.41,berries:.39,potato:.3,chicken:.42,tanghulu:.36,melon:.38,ikura:.34,cornrib:.35,taro:.44,ramune:.28,jelly:.32})[mode]||.17)*memMul;
@@ -7634,11 +7799,9 @@ function moveFluid(now,ms){
 function resetLiquid(){
  for(let w of walls){w.stretch=w.speed=w.load=0;w.target=w.center=216}
  drops=[];pockets=[];activeUntil=0;depth.fill(0);stain.fill(0);mixing.fill(0);edgeLoad.fill(0);
+ velX.fill(0);velY.fill(0);
  mixR.fill(0);mixG.fill(0);mixB.fill(0);stainR.fill(0);stainG.fill(0);stainB.fill(0);
- for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
- foam[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
- gloss[k]=noise(x*.049,y*.065)
- }
+ foam.set(foamBase);gloss.set(glossBase)
 }
 
 // Six tactile toppings and interactive 2.5D translucent glass shaker jar (盐罐).
@@ -7663,6 +7826,8 @@ let shakerState = {
 let _topSeed = 0;
 let _topLastShake = 0, _topLastClink = 0, _topLastPop = 0, _topLastCrumble = 0;
 let _topLastPopBleed = 0, _topLastCaramelBleed = 0;
+const _emptyFingers = [];
+const _topSprites = Object.create(null);
 
 function parseHexRgb(hex) {
  if (!hex) return null;
@@ -7779,17 +7944,19 @@ function _makePoly(sides, r, ySquash) {
 
 function _makeTopping(typeId, x, y, z, vx, vy, vz, scale = 1, intact = true) {
  const meta = _topMeta(typeId);
- let r = 5, color = meta.color, accent = meta.accent, hue = range(0, 360), poly = null;
+ let r = 5, color = meta.color, accent = meta.accent, hue = range(0, 360), poly = null, palIdx = -1;
  let vrot = range(-0.14, 0.14);
 
  if (typeId === 'sesame') {
   const dark = (_topSeed++ % 2 === 0);
+  palIdx = dark ? 0 : 1;
   color = dark ? '#261e19' : '#f3e0b8';
   accent = dark ? '#7e6e60' : '#fffaf0';
   r = range(3.3, 4.5) * scale;
   vrot = range(-0.18, 0.18);
  } else if (typeId === 'popboba') {
-  const pair = pick(_popbobaPalette);
+  palIdx = floor(rand() * _popbobaPalette.length);
+  const pair = _popbobaPalette[palIdx];
   color = pair[0];
   accent = pair[1];
   r = range(6.6, 9.0) * scale;
@@ -7831,8 +7998,47 @@ function _makeTopping(typeId, x, y, z, vx, vy, vz, scale = 1, intact = true) {
   age: 0,
   intact,
   poly,
+  palIdx,
   phase: rand() * TAU
  };
+}
+
+function _getToppingSprite(key) {
+ if (typeof makeCanvas !== 'function') return null;
+ if (_topSprites[key]) return _topSprites[key];
+ try {
+  const sz = 52, half = 26, unit = 20;
+  const el = makeCanvas();
+  el.width = sz;
+  el.height = sz;
+  const sc = el.getContext('2d');
+  sc.translate(half, half);
+  sc.scale(unit, unit);
+  if (key === 'sesame_0' || key === 'sesame_1') {
+   const dark = key === 'sesame_0';
+   const seedPath = [-1.2, 0, 'Q', -0.12, -0.78, 1.05, 0, 'Q', -0.12, 0.78, -1.2, 0, 'Z'];
+   shape(sc, seedPath, dark ? '#261e19' : '#f3e0b8', 'rgba(20,10,4,0.28)', 0.075);
+   oval(sc, -0.18, -0.22, 0.44, 0.14, dark ? '#7e6e60' : '#fffaf0');
+  } else if (key.startsWith('popboba_')) {
+   const idx = parseInt(key.slice(8), 10);
+   const pair = _popbobaPalette[idx];
+   if (!pair) return null;
+   oval(sc, 0, 0, 1, 1, radial(sc, -0.3, -0.32, 1.28, pair[1], pair[0], pair[0]), 'rgba(255,255,255,0.45)', 0.085);
+   oval(sc, 0.24, 0.28, 0.46, 0.28, radial(sc, 0.24, 0.28, 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
+   oval(sc, -0.34, -0.36, 0.3, 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+  } else if (key === 'tapioca') {
+   oval(sc, 0, 0, 1, 1, radial(sc, -0.28, -0.32, 1.32, '#8b4e28', '#341a0f', '#160804'), 'rgba(130,72,34,0.42)', 0.078);
+   oval(sc, 0.22, 0.3, 0.45, 0.24, radial(sc, 0.22, 0.3, 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
+   oval(sc, -0.33, -0.35, 0.28, 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
+   oval(sc, 0.44, -0.18, 0.11, 0.11, 'rgba(255,232,202,0.52)');
+  } else {
+   return null;
+  }
+  _topSprites[key] = el;
+  return el;
+ } catch (_) {
+  return null;
+ }
 }
 
 function setActiveTopping(id) {
@@ -7961,9 +8167,10 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
  const fingersArr = Array.isArray(pts)
   ? pts
-  : (pts && typeof pts.values === 'function' ? [...pts.values()] : []);
+  : (pts && pts.size ? [...pts.values()] : _emptyFingers);
 
  const spawned = [];
+ let anyDead = false;
 
  for (let i = 0; i < toppingItems.length; i++) {
   const a = toppingItems[i];
@@ -8080,6 +8287,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
    if (a.type === 'popboba' && a.intact && d < a.r + 18 && ((p.depth || 0) > 0.34 || fsp > 2.2)) {
     a._dead = true;
+    anyDead = true;
     _pushSplatter({
      kind: 'juice',
      x: a.x, y: a.y,
@@ -8096,6 +8304,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
      const dItem = _makeTopping('popboba', a.x + cos(ang) * 4, a.y + sin(ang) * 4, range(2, 5), cos(ang) * sp, sin(ang) * sp, -range(0.4, 1.3), range(0.28, 0.44), false);
      dItem.color = a.color;
      dItem.accent = a.accent;
+     dItem.palIdx = a.palIdx;
      spawned.push(dItem);
     }
     _topPopSound(now);
@@ -8132,6 +8341,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
    if (a.type === 'crumble' && a.intact && d < a.r + 18 && ((p.depth || 0) > 0.36 || fsp > 2.4)) {
     a._dead = true;
+    anyDead = true;
     const crumbs = 3 + floor(rand() * 2);
     for (let k = 0; k < crumbs; k++) {
      const ang = rand() * TAU;
@@ -8146,6 +8356,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
 
    if (a.type === 'seasalt' && a.intact && d < a.r + 16 && ((p.depth || 0) > 0.42 || fsp > 2.8)) {
     a._dead = true;
+    anyDead = true;
     const flecks = 3 + floor(rand() * 2);
     for (let k = 0; k < flecks; k++) {
      const ang = rand() * TAU;
@@ -8178,7 +8389,7 @@ function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
   _confineTopping(a, bagged);
  }
 
- if (toppingItems.some(x => x._dead)) {
+ if (anyDead) {
   toppingItems = toppingItems.filter(x => !x._dead);
  }
  for (let i = 0; i < spawned.length; i++) _pushTopping(spawned[i]);
@@ -8215,20 +8426,37 @@ function _drawToppingItem(c, a, now) {
  c.scale(a.sx * scaleZ, a.sy * scaleZ);
 
  if (a.type === 'sesame') {
-  const seedPath = [-r * 1.2, 0, 'Q', -r * 0.12, -r * 0.78, r * 1.05, 0, 'Q', -r * 0.12, r * 0.78, -r * 1.2, 0, 'Z'];
-  shape(c, seedPath, a.color, 'rgba(20,10,4,0.28)', 0.5);
-  oval(c, -r * 0.18, -r * 0.22, r * 0.44, r * 0.14, a.accent);
+  const spKey = a.color === '#261e19' ? 'sesame_0' : (a.color === '#f3e0b8' ? 'sesame_1' : null);
+  const sp = spKey ? _getToppingSprite(spKey) : null;
+  if (sp) {
+   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+  } else {
+   const seedPath = [-r * 1.2, 0, 'Q', -r * 0.12, -r * 0.78, r * 1.05, 0, 'Q', -r * 0.12, r * 0.78, -r * 1.2, 0, 'Z'];
+   shape(c, seedPath, a.color, 'rgba(20,10,4,0.28)', 0.5);
+   oval(c, -r * 0.18, -r * 0.22, r * 0.44, r * 0.14, a.accent);
+  }
  } else if (a.type === 'popboba') {
   c.globalAlpha = a.intact ? 0.92 : 0.84;
-  oval(c, 0, 0, r, r, radial(c, -r * 0.3, -r * 0.32, r * 1.28, a.accent, a.color, a.color), 'rgba(255,255,255,0.45)', 0.7);
-  // Warm internal caustic glow opposite the light source.
-  oval(c, r * 0.24, r * 0.28, r * 0.46, r * 0.28, radial(c, r * 0.24, r * 0.28, r * 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
-  oval(c, -r * 0.34, -r * 0.36, r * 0.3, r * 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+  const canSprite = typeof a.palIdx === 'number' && a.palIdx >= 0 && _popbobaPalette[a.palIdx] && _popbobaPalette[a.palIdx][0] === a.color;
+  const sp = canSprite ? _getToppingSprite('popboba_' + a.palIdx) : null;
+  if (sp) {
+   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+  } else {
+   oval(c, 0, 0, r, r, radial(c, -r * 0.3, -r * 0.32, r * 1.28, a.accent, a.color, a.color), 'rgba(255,255,255,0.45)', 0.7);
+   // Warm internal caustic glow opposite the light source.
+   oval(c, r * 0.24, r * 0.28, r * 0.46, r * 0.28, radial(c, r * 0.24, r * 0.28, r * 0.48, 'rgba(255,255,240,0.68)', 'rgba(255,255,240,0)'));
+   oval(c, -r * 0.34, -r * 0.36, r * 0.3, r * 0.16, 'rgba(255,255,255,0.92)', null, 0, -0.58);
+  }
  } else if (a.type === 'tapioca') {
-  oval(c, 0, 0, r, r, radial(c, -r * 0.28, -r * 0.32, r * 1.32, '#8b4e28', a.color, '#160804'), 'rgba(130,72,34,0.42)', 0.65);
-  oval(c, r * 0.22, r * 0.3, r * 0.45, r * 0.24, radial(c, r * 0.22, r * 0.3, r * 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
-  oval(c, -r * 0.33, -r * 0.35, r * 0.28, r * 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
-  oval(c, r * 0.44, -r * 0.18, r * 0.11, r * 0.11, 'rgba(255,232,202,0.52)');
+  const sp = _getToppingSprite('tapioca');
+  if (sp) {
+   c.drawImage(sp, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+  } else {
+   oval(c, 0, 0, r, r, radial(c, -r * 0.28, -r * 0.32, r * 1.32, '#8b4e28', a.color, '#160804'), 'rgba(130,72,34,0.42)', 0.65);
+   oval(c, r * 0.22, r * 0.3, r * 0.45, r * 0.24, radial(c, r * 0.22, r * 0.3, r * 0.46, 'rgba(182,112,56,0.44)', 'rgba(182,112,56,0)'));
+   oval(c, -r * 0.33, -r * 0.35, r * 0.28, r * 0.15, 'rgba(255,242,226,0.88)', null, 0, -0.58);
+   oval(c, r * 0.44, -r * 0.18, r * 0.11, r * 0.11, 'rgba(255,232,202,0.52)');
+  }
  } else if (a.type === 'crumble') {
   shape(c, a.poly, lin(c, -r, -r, r, r, a.accent, a.color, '#7a410b'), 'rgba(72,36,8,0.45)', 0.7);
   if (a.poly.length >= 6) {
@@ -8270,12 +8498,18 @@ function drawToppings(c, now) {
   c.translate(s.x, s.y);
   c.rotate(s.rot);
   if (s.kind === 'caramel') {
-   c.globalAlpha = 0.44 * fade;
-   oval(c, 0, 0, s.r * 1.45, s.r * 0.56, radial(c, -s.r * 0.2, -s.r * 0.1, s.r * 1.4, '#8d4c20', '#441f0c', 'rgba(68,31,12,0)'));
-   oval(c, -s.r * 0.28, -s.r * 0.14, s.r * 0.48, s.r * 0.14, 'rgba(255,228,188,0.52)');
+   c.globalAlpha = 0.26 * fade;
+   oval(c, 0, 0, s.r * 1.45, s.r * 0.56, '#441f0c');
+   c.globalAlpha = 0.42 * fade;
+   oval(c, -s.r * 0.14, -s.r * 0.06, s.r * 0.96, s.r * 0.36, '#8d4c20');
+   c.globalAlpha = 0.48 * fade;
+   oval(c, -s.r * 0.28, -s.r * 0.14, s.r * 0.48, s.r * 0.14, 'rgba(255,228,188,0.8)');
   } else {
+   c.globalAlpha = 0.42 * fade;
+   oval(c, 0, 0, s.r, s.r * 0.88, s.color);
+   c.globalAlpha = 0.36 * fade;
+   oval(c, -s.r * 0.14, -s.r * 0.14, s.r * 0.66, s.r * 0.58, s.accent);
    c.globalAlpha = 0.68 * fade;
-   oval(c, 0, 0, s.r, s.r * 0.88, radial(c, -s.r * 0.2, -s.r * 0.2, s.r * 1.05, s.accent, s.color, 'rgba(255,255,255,0)'));
    oval(c, s.r * 0.72, s.r * 0.18, s.r * 0.2, s.r * 0.16, s.color);
    oval(c, -s.r * 0.64, -s.r * 0.34, s.r * 0.16, s.r * 0.14, s.color);
    oval(c, -s.r * 0.28, -s.r * 0.3, s.r * 0.32, s.r * 0.14, 'rgba(255,255,255,0.72)', null, 0, -0.5);
@@ -8350,12 +8584,9 @@ function drawShaker(t, now) {
  t.translate(shakerState.x + jX, shakerState.y + jY);
  t.rotate(drawTilt);
 
- // Rounded 2.5D glass jar body.
- t.save();
- shadow(t, 8, 8, 3, 'rgba(28,16,10,0.34)');
+ // Rounded 2.5D glass jar body (offset shadow rect avoids expensive shadowBlur per frame).
+ rect(t, -20, -10, 46, 52, 11, 'rgba(28,16,10,0.16)');
  rect(t, -23, -17, 46, 52, 11, lin(t, -23, -17, 23, 35, 'rgba(245,252,255,0.68)', 'rgba(214,234,244,0.32)', 'rgba(242,250,255,0.58)'));
- clearSh(t);
- t.restore();
 
  // Fill visible topping particles inside bottle cavity (~65% height).
  t.save();
@@ -8979,6 +9210,8 @@ let stretchStep=0,pairDistance=0,lastStretch=0;
 let dxBag=0,dyBag=0,angle=0,lastAction=0;
 let diyState={fillHex:'',shellHex:'',shellImg:null,innerImg:null,viscosity:1,thread:'none',bubbles:0};
 let baseInside=null,stuckShards=[],slimeSpecks=[],lastFuseInject=0;
+let baseLayer=null,baseCtx=null,base432=null,base32=null,out32=null,bubbleSprite=null,ambientTimer=0;
+const dirtyBlock=new Uint8Array(NN);
 const customMedia=new Map();
 let bagOpen=false,bagTearAnim=0,bagTearStart=0,tornFilm=null;
 let bubbles=[],sparkles=[],jellyRipples=[],cameraFlash=0,cameraFlashed=false,cameraFlashPos={x:216,y:216};
@@ -9047,19 +9280,33 @@ function spawnSlimeSpecks(x,y,r,g,b,count){
   slimeSpecks.push({x:x+cos(a)*range(0,9),y:y+sin(a)*range(0,9),vx:cos(a)*sp,vy:sin(a)*sp,r:range(.85,2.3),color:css,alpha:range(.72,.92)})
  }
 }
+function refreshBase432(){
+ if(!scene||!scene.food)return;
+ if(!baseLayer){baseLayer=makeCanvas();baseLayer.width=S;baseLayer.height=S;baseCtx=baseLayer.getContext('2d')}
+ baseCtx.clearRect(0,0,S,S);
+ baseCtx.drawImage(scene.food.el,0,0,S,S);
+ base432=baseCtx.getImageData(0,0,S,S).data;
+ base32=new Uint32Array(base432.buffer)
+}
 function rebuildDiyTextures(){
  if(!scene||!scene.baseFood)return;
  let activeDiy=getActiveDiy(index);
- if(typeof applyShellDiy==='function'){
-  scene.data=applyShellDiy(scene.baseFood.el,scene.food,activeDiy)
- }else{
-  let sw=scene.food.el.width,sh=scene.food.el.height;
-  scene.food.c.save();scene.food.c.setTransform(1,0,0,1,0,0);
-  scene.food.c.clearRect(0,0,sw,sh);
-  scene.food.c.drawImage(scene.baseFood.el,0,0);
-  scene.food.c.restore();
-  scene.data=scene.food.c.getImageData(0,0,sw,sh).data
+ let hasShellMod=!!(activeDiy.shellImg||activeDiy.shellHex);
+ if(hasShellMod||!scene.data||scene.diyApplied){
+  if(typeof applyShellDiy==='function'){
+   scene.data=applyShellDiy(scene.baseFood.el,scene.food,activeDiy)
+  }else{
+   let sw=scene.food.el.width,sh=scene.food.el.height;
+   scene.food.c.save();scene.food.c.setTransform(1,0,0,1,0,0);
+   scene.food.c.clearRect(0,0,sw,sh);
+   scene.food.c.drawImage(scene.baseFood.el,0,0);
+   scene.food.c.restore();
+   scene.data=scene.food.c.getImageData(0,0,sw,sh).data
+  }
+  scene.diyApplied=hasShellMod
  }
+ refreshBase432();
+ if(broken>0&&out32&&base32){out32.set(base32);dirtyBlock.fill(0);bodyReady=false}
  if(baseInside){
   inside=(typeof applyInnerDiy==='function')?applyInnerDiy(baseInside,activeDiy):baseInside
  }
@@ -9196,21 +9443,28 @@ const cellIndexHi=new Int16Array(S*S),jointHi=new Float32Array(S*S),shineSideHi=
 const hardModes=new Set(['egg','bar','icing','mint','nuts','root','crab','scallop','snow','chicken','tanghulu','melon','lotus','cornrib','camera']);
 function shardMap(){
  let step=({egg:30,nuts:18,mint:18,bar:20,root:20,scallop:24,crab:24,chicken:24,tanghulu:22,melon:24,lotus:20,cornrib:22,camera:22})[mode]||22;
- let nx=Math.ceil(S/step)+2,points=[];
- for(let j=-1;j<nx-1;j++)for(let i=-1;i<nx-1;i++){
-  points.push({idx:points.length,x:(i+range(.1,.9))*step,y:(j+range(.09,.91))*step,weight:range(.74,1.25),state:0,loose:false,minX:S,maxX:0,minY:S,maxY:0,cx:0,cy:0,count:0})
+ let nx=Math.ceil(S/step)+2,total=nx*nx,points=new Array(total);
+ let pxs=new Float32Array(total),pys=new Float32Array(total),pws=new Float32Array(total);
+ let pid=0;
+ for(let j=-1;j<nx-1;j++)for(let i=-1;i<nx-1;i++,pid++){
+  let px=(i+range(.1,.9))*step,py=(j+range(.09,.91))*step,pw=range(.74,1.25);
+  pxs[pid]=px;pys[pid]=py;pws[pid]=pw;
+  points[pid]={idx:pid,x:px,y:py,weight:pw,state:0,loose:false,minX:S,maxX:0,minY:S,maxY:0,cx:0,cy:0,count:0}
  }
  for(let k=0,y=0;y<S;y++){
-  let row=floor(y/step);
+  let row=floor(y/step)*nx;
   for(let x=0;x<S;x++,k++){
-   let d=1e9,b=1e9,best=0,start=row*nx+floor(x/step);
-   for(let j=0;j<3;j++)for(let i=0;i<3;i++){
-    let id=start+j*nx+i,a=points[id],dx=x-a.x,dy=y-a.y,r=dx*dx+dy*dy;
-    if(r<d){b=d;d=r;best=id}else if(r<b)b=r
+   let d=1e9,b=1e9,best=0,start=row+floor(x/step);
+   for(let j=0;j<3;j++){
+    let rs=start+j*nx;
+    for(let i=0;i<3;i++){
+     let id=rs+i,dx=x-pxs[id],dy=y-pys[id],r=dx*dx+dy*dy;
+     if(r<d){b=d;d=r;best=id}else if(r<b)b=r
+    }
    }
    cellIndexHi[k]=best;jointHi[k]=sqrt(b)-sqrt(d);
    let pt=points[best];
-   shineSideHi[k]=pt.weight-.96;
+   shineSideHi[k]=pws[best]-.96;
    pt.count++;pt.cx+=x;pt.cy+=y;
    if(x<pt.minX)pt.minX=x;if(x>pt.maxX)pt.maxX=x;
    if(y<pt.minY)pt.minY=y;if(y>pt.maxY)pt.maxY=y
@@ -9287,28 +9541,22 @@ function spawnStuckShard(tile,impX=0,impY=0){
  })
 }
 function sampleSlimeVel(x,y){
- let vx=0,vy=0,wsum=0,d=0;
- let visc=(diyState.viscosity===undefined?1:diyState.viscosity);
- let reach=visc===0?64:visc===2?102:84,reachSq=reach*reach;
- for(let a of drops){
-  let dx=x-a.x,dy=y-a.y,sq=dx*dx+dy*dy;
-  if(sq>reachSq)continue;
-  let w=(1-sq/reachSq)**2;
-  vx+=a.vx*w;vy+=a.vy*w;wsum+=w;d+=w*.35
- }
- if(wsum>0){vx/=wsum;vy/=wsum}
+ let gi=clamp(floor(x*.5),1,N-2),gj=clamp(floor(y*.5),1,N-2),k=gj*N+gi;
+ let d=depth[k],vx=0,vy=0;
+ if(d>.01){let invD=1/d;vx=velX[k]*invD;vy=velY[k]*invD}
  for(let p of fingers.values()){
   let dx=x-p.x,dy=y-p.y,sq=dx*dx+dy*dy;
   if(sq>8100)continue;
-  let w=(1-sqrt(sq)/90)**2;
+  let w=1-sqrt(sq)/90;w*=w;
   vx+=p.speedX*w*.45;vy+=p.speedY*w*.45;d+=w*p.depth*.5
  }
- let gi=clamp(floor(x*.5),1,N-2),gj=clamp(floor(y*.5),1,N-2);
- d=max(d,depth[gj*N+gi]);
- return {vx,vy,depth:d}
+ _svOut.vx=vx;_svOut.vy=vy;_svOut.depth=d;
+ return _svOut
 }
 let bodyReady=false;
+function clearAmbientTimer(){if(ambientTimer){clearTimeout(ambientTimer);ambientTimer=0}}
 function startGame(id){
+ clearAmbientTimer();
  stretchStep=pairDistance=0;stopFeedback();fingers.clear();parts=[];ghosts=[];bubbles=[];sparkles=[];cameraFlash=0;cameraFlashed=false;bagTearAnim=0;bagTearStart=0;lastClink=lastBubbleSpawn=lastFuseInject=0;bodyReady=false;
  if(tornFilm&&tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();tornFilm=null;
  let disposed=new Set();
@@ -9327,12 +9575,14 @@ function startGame(id){
   diyState.shellHex='';diyState.shellImg=(cm&&cm.shellImg)||null;diyState.innerImg=(cm&&cm.innerImg)||null
  }
  bagOpen=(typeof noPouch!=='undefined')?noPouch.has(id):(id===26);
- scene=makeArt(id,D);
+ scene=makeArt(id,D);scene.diyApplied=false;
  baseInside=interior(id);inside=baseInside;
  rebuildDiyTextures();
  scene.tiles=hard?shardMap():[];
  body=body||layer(1);rgba=rgba||pixels(body.c,S,S);
- rgba.data.fill(0);body.c.putImageData(rgba,0,0);
+ if(!out32||out32.buffer!==rgba.data.buffer)out32=new Uint32Array(rgba.data.buffer);
+ if(base32)out32.set(base32);else rgba.data.fill(0);
+ dirtyBlock.fill(0);
  fill=hexToRgb(diyState.fillHex||items[index][5]);
  marble=hasMarble(id)?{x:216,y:196,vx:0,vy:0,r:23,rot:0}:null;
  for(let f of [strain,cut,shearX,shearY,sink,stretchX,stretchY])f.fill(0);
@@ -9369,10 +9619,12 @@ function fragments(x,y,r,n,size,dry=false){
  let t=rand()*TAU,d=r*range(.48,1.14),u=x+d*cos(t),v=y+d*sin(t),k=texel(u,v),s=scene.data;
  if(s[k+3]<100)continue;
  let color=dry?pick(['#bf7724','#ffdc82','#fff0bd','#a75b17']):'rgb('+s[k]+','+s[k+1]+','+s[k+2]+')';
+ let [cr,cg,cb]=parseCssColorRgb(color);
+ let darkC='rgb('+((cr*.68)|0)+','+((cg*.68)|0)+','+((cb*.68)|0)+')';
  let speed=range(1,4),sz=size*range(.28,1);
  let poly=[],count=3+floor(rand()*4);
  for(let j=0;j<count;j++){let a=j*TAU/count,rr=sz*range(.6,1.2);poly.push(rr*cos(a),rr*sin(a)*.78)}
- poly.push('Z');parts.push({x:u,y:v,vx:cos(t)*speed,vy:sin(t)*speed,t,spin:range(-.17,.17),color,poly,age:0,life:range(480,1160),stay:rand()<.49,sz})
+ poly.push('Z');parts.push({x:u,y:v,vx:cos(t)*speed,vy:sin(t)*speed,t,spin:range(-.17,.17),color,darkC,poly,age:0,life:range(480,1160),stay:rand()<.49,sz})
  }
 }
 function fragmentsCustom(x,y,r,n,size,palette,ice=false){
@@ -9383,7 +9635,9 @@ function fragmentsCustom(x,y,r,n,size,palette,ice=false){
   let poly=[],count=ice?4:3+floor(rand()*4);
   for(let j=0;j<count;j++){let a=j*TAU/count+range(-.2,.2),rr=sz*range(.55,1.25);poly.push(rr*cos(a),rr*sin(a)*(ice?.88:.78))}
   poly.push('Z');
-  parts.push({x:u,y:v,vx:cos(t)*speed,vy:sin(t)*speed-(ice?.8:0),t,spin:range(-.21,.21),color:pick(palette),poly,age:0,life:range(520,1260),stay:rand()<.52,sz,ice})
+  let color=pick(palette),[cr,cg,cb]=parseCssColorRgb(color);
+  let darkC='rgb('+((cr*.68)|0)+','+((cg*.68)|0)+','+((cb*.68)|0)+')';
+  parts.push({x:u,y:v,vx:cos(t)*speed,vy:sin(t)*speed-(ice?.8:0),t,spin:range(-.21,.21),color,darkC,poly,age:0,life:range(520,1260),stay:rand()<.52,sz,ice})
  }
 }
 // Store the tear in material coordinates. Soft foods only accumulate dents.
@@ -9638,7 +9892,7 @@ function lift(id,cancel=false){
  fingers.delete(id);lastAction=now;wake()
 }
 function cancelAll(){
- fingers.clear();ghosts=[];stopFeedback();dxBag=dyBag=angle=shake=0
+ clearAmbientTimer();fingers.clear();ghosts=[];stopFeedback();dxBag=dyBag=angle=shake=0
 }
 function advance(p,now,dt){
  let age=now-p.born,vx=p.x-p.lx,vy=p.y-p.ly,dist=hypot(vx,vy);
@@ -9933,167 +10187,215 @@ function rebuild(now){
  let hasInnerImg=!!getActiveDiy(index).innerImg;
  let visc=diyState.viscosity===undefined?1:diyState.viscosity;
  let wetBoost=visc===0?.86:visc===2?1.18:1.05;
- let activeTouch=fingers.size>0||ghosts.length>0||snow>0;
- let pulseJ=mode==='jelly'?.5+.5*sin(now*.003):0;
- for(let y=16;y<S-16;y++){
-  let rowOff=y*S,gy0=y>>1,syOff=gy0*N;
-  let ryRaw=floor(y*ratio)*w;
-  for(let x=16;x<S-16;x++){
-   let o=(rowOff+x)*4;
-   let kBase=syOff+(x>>1);
-   if(!activeTouch&&depth[kBase]===0&&stain[kBase]===0&&sink[kBase]===0&&stretchX[kBase]===0&&stretchY[kBase]===0){
-    let q0=(ryRaw+floor(x*ratio))*4;
-    if(source[q0+3]===0){output[o]=0;output[o+1]=0;output[o+2]=0;output[o+3]=0;continue}
+ let tiles=scene.tiles;
+ if(!out32||out32.buffer!==output.buffer)out32=new Uint32Array(output.buffer);
+ if(!bodyReady&&base32){out32.set(base32);dirtyBlock.fill(0)}
+ let minX=S,minY=S,maxX=0,maxY=0;
+ let hasSnow=snow>0,bBase=base432,b32=base32,o32=out32;
+ for(let gy=8;gy<N-8;gy++){
+  let y0=gy<<1,syOff=gy*N;
+  for(let gx=8;gx<N-8;gx++){
+   let k00=syOff+gx,k10=k00+1,k01=k00+N,k11=k01+1;
+   let x0=gx<<1;
+   let blockActive=hasSnow
+    ||depth[k00]!==0||depth[k10]!==0||depth[k01]!==0||depth[k11]!==0
+    ||stretchX[k00]!==0||stretchX[k10]!==0||stretchX[k01]!==0||stretchX[k11]!==0
+    ||stretchY[k00]!==0||stretchY[k10]!==0||stretchY[k01]!==0||stretchY[k11]!==0
+    ||sink[k00]!==0||sink[k10]!==0||sink[k01]!==0||sink[k11]!==0
+    ||cut[k00]!==0||cut[k10]!==0||cut[k01]!==0||cut[k11]!==0;
+   if(!blockActive&&hard){
+    let r0=y0*S+x0,r1=r0+S;
+    blockActive=tiles[cellIndexHi[r0]].state!==0||tiles[cellIndexHi[r0+1]].state!==0
+     ||tiles[cellIndexHi[r1]].state!==0||tiles[cellIndexHi[r1+1]].state!==0
    }
-   // Bilinear sample displacement field at full 432x432 pixel resolution
-   let fx0=x*.5,fy0=y*.5,ix=fx0|0,iy=fy0|0;
-   let tx=fx0-ix,ty=fy0-iy,itx=1-tx,ity=1-ty;
-   let k00=iy*N+ix,k10=k00+1,k01=k00+N,k11=k01+1;
-   let w00=itx*ity,w10=tx*ity,w01=itx*ty,w11=tx*ty;
-   let dx=stretchX[k00]*w00+stretchX[k10]*w10+stretchX[k01]*w01+stretchX[k11]*w11;
-   let dy=stretchY[k00]*w00+stretchY[k10]*w10+stretchY[k01]*w01+stretchY[k11]*w11;
-   let u=clamp(x+dx,2,429),v=clamp(y+dy,2,429);
-   let uInt=u|0,vInt=v|0,pi=vInt*S+uInt;
-   // Bilinear sample tear, slime depth, stain, mixing, dent
-   let ufx=u*.5,ufy=v*.5,ui=ufx|0,uy=ufy|0;
-   let utx=ufx-ui,uty=ufy-uy,uitx=1-utx,uity=1-uty;
-   let l00=uy*N+ui,l10=l00+1,l01=l00+N,l11=l01+1;
-   let lw00=uitx*uity,lw10=utx*uity,lw01=uitx*uty,lw11=utx*uty;
-   let opening=cut[l00]*lw00+cut[l10]*lw10+cut[l01]*lw01+cut[l11]*lw11;
-   let crack=0,light=1;
-   if(hard){
-    let cell=scene.tiles[cellIndexHi[pi]];
-    if(cell.state===2){
-     opening=1;
-     if(nut&&cell.weight<.96)opening=.12;
-     if((mode==='mint'||mode==='bar')&&cell.weight<.84)opening=.24
-    }else if(cell.state===1){
-     let edge=jointHi[pi];
-     crack=max(0,1-edge*.88)*.34;
-     light+=shineSideHi[pi]*.1
+   if(!blockActive){
+    if(dirtyBlock[k00]){
+     let r0=y0*S+x0,r1=r0+S;
+     o32[r0]=b32[r0];o32[r0+1]=b32[r0+1];o32[r1]=b32[r1];o32[r1+1]=b32[r1+1];
+     dirtyBlock[k00]=0;
+     if(x0<minX)minX=x0;if(x0+2>maxX)maxX=x0+2;
+     if(y0<minY)minY=y0;if(y0+2>maxY)maxY=y0+2
     }
-    if(egg&&cell.state===2){
-     let left=scene.tiles[cellIndexHi[pi-2]].state!==2,above=scene.tiles[cellIndexHi[pi-S*2]].state!==2;
-     if(left||above)light*=.78
-    }
+    continue
    }
-   let z=depth[k00]*w00+depth[k10]*w10+depth[k01]*w01+depth[k11]*w11;
-   let zMix=z;
-   let mixV=mixing[k00]*w00+mixing[k10]*w10+mixing[k01]*w01+mixing[k11]*w11;
-   let fm=foam[k00]*w00+foam[k10]*w10+foam[k01]*w01+foam[k11]*w11;
-   let gl=gloss[k00]*w00+gloss[k10]*w10+gloss[k01]*w01+gloss[k11]*w11;
-   if(snow>0){
-    let t=clamp((snow*297-hypot(x-216,y-216)+fm*180)/46);
-    opening=max(opening,t);z+=t*(1+.65*gl)
-   }
-   let edgeFlow=clamp((z+fm*min(1,z*3)-.042)*3.75),wet=0,wr=0,wg=0,wb=0,ax=0,ay=0;
-   if(edgeFlow>0){
-    let pr=red,pg=green,pb=blue;
-    if(zMix>.005){
-     let invZ=1/max(.001,zMix);
-     let sr=clamp((mixR[k00]*w00+mixR[k10]*w10+mixR[k01]*w01+mixR[k11]*w11)*invZ,0,255);
-     let sg=clamp((mixG[k00]*w00+mixG[k10]*w10+mixG[k01]*w01+mixG[k11]*w11)*invZ,0,255);
-     let sb=clamp((mixB[k00]*w00+mixB[k10]*w10+mixB[k01]*w01+mixB[k11]*w11)*invZ,0,255);
-     if(snow>0){
-      let sw=clamp(zMix/max(.001,z),0,1);
-      pr=sr*sw+red*(1-sw);pg=sg*sw+green*(1-sw);pb=sb*sw+blue*(1-sw)
-     }else{pr=sr;pg=sg;pb=sb}
-    }
-    let f=1.36/(.38+z*.3);
-    ax=(depth[k00+1]-depth[k00-1])*f+.065*gl;
-    ay=(depth[k00+N]-depth[k00-N])*f+.092*gl;
-    let luma=clamp((.85+.38*ax+.44*ay)/sqrt(1+ax*ax+ay*ay));
-    let l2=luma*luma,l4=l2*l2,l8=l4*l4,l16=l8*l8,l32=l16*l16,l64=l32*l32;
-    let edgeFade=clamp((edgeFlow-.12)/.44,0,1);
-    let meniscus=clamp(1-abs(z-.22)*4.4)*.14*edgeFade;
-    let marble=mixV/max(.01,z);
-    let pinpoint=l64*(.22+.12*marble+.08*gl);
-    let shine=clamp((l32*.76+pinpoint+l4*.12+meniscus+.08*max(0,1-z)+.02)*wetBoost);
-    let val=.62+.4*luma+.16*marble+fm*.66+.09*gl;
-    if(index===25)shine=.34+gl*.25;
-    if(index===31||index===28||index===24)shine+=.16*marble;
-    if(mode==='chicken'||mode==='tanghulu'||mode==='cornrib')shine+=.16;
-    if(mode==='melon'||mode==='ikura'||mode==='ramune')shine+=.2;
-    if(mode==='taro')shine+=.11;
-    if(mode==='jelly')shine+=.22+gl*.18;
-    shine=clamp(shine)*edgeFade;
-    wr=pr*val*(1-shine)+255*shine;wg=pg*val*(1-shine)+253*shine;wb=pb*val*(1-shine)+242*shine;
-    wet=edgeFlow;
-    if(edgeFlow>.05&&edgeFlow<.42)light*=1-(edgeFlow-.05)*.22
-   }
-   let dent=sink[k00]*w00+sink[k10]*w10+sink[k01]*w01+sink[k11]*w11;
+   dirtyBlock[k00]=1;
+   if(x0<minX)minX=x0;if(x0+2>maxX)maxX=x0+2;
+   if(y0<minY)minY=y0;if(y0+2>maxY)maxY=y0+2;
+   let sdx0=stretchX[k00],sdx1=stretchX[k10],sdx2=stretchX[k01],sdx3=stretchX[k11];
+   let sdy0=stretchY[k00],sdy1=stretchY[k10],sdy2=stretchY[k01],sdy3=stretchY[k11];
+   let dp0=depth[k00],dp1=depth[k10],dp2=depth[k01],dp3=depth[k11];
+   let mx0=mixing[k00],mx1=mixing[k10],mx2=mixing[k01],mx3=mixing[k11];
+   let fm0=foam[k00],fm1=foam[k10],fm2=foam[k01],fm3=foam[k11];
+   let gl0=gloss[k00],gl1=gloss[k10],gl2=gloss[k01],gl3=gloss[k11];
+   let sk0=sink[k00],sk1=sink[k10],sk2=sink[k01],sk3=sink[k11];
+   let mr0=mixR[k00],mr1=mixR[k10],mr2=mixR[k01],mr3=mixR[k11];
+   let mg0=mixG[k00],mg1=mixG[k10],mg2=mixG[k01],mg3=mixG[k11];
+   let mb0=mixB[k00],mb1=mixB[k10],mb2=mixB[k01],mb3=mixB[k11];
+   let dGradX=depth[k00+1]-depth[k00-1],dGradY=depth[k00+N]-depth[k00-N];
    let relief=clamp((sink[k00+1]-sink[k00-1]+sink[k00+N]-sink[k00-N])*1.45,-.22,.26);
-   light*=clamp(1-dent*(bread?.29:soft?.18:.115)-relief-crack,.44,1.32);
-   // 4-tap premultiplied bilinear sampling prevents dark/white fringes along alpha edges
-   let su=clamp(u*ratio,0,w-1.001),sv=clamp(v*ratio,0,hSrc-1.001);
-   let sx0=su|0,sy0=sv|0,stx=su-sx0,sty=sv-sy0;
-   let sw00=(1-stx)*(1-sty),sw10=stx*(1-sty),sw01=(1-stx)*sty,sw11=stx*sty;
-   let q00=(sy0*w+sx0)*4,q10=q00+4,q01=q00+w*4,q11=q01+4;
-   let a00=source[q00+3],a10=source[q10+3],a01=source[q01+3],a11=source[q11+3];
-   let aSum=a00*sw00+a10*sw10+a01*sw01+a11*sw11;
-   let srcR=0,srcG=0,srcB=0;
-   if(aSum>.5){
-    let invA=1/aSum;
-    srcR=(source[q00]*a00*sw00+source[q10]*a10*sw10+source[q01]*a01*sw01+source[q11]*a11*sw11)*invA;
-    srcG=(source[q00+1]*a00*sw00+source[q10+1]*a10*sw10+source[q01+1]*a01*sw01+source[q11+1]*a11*sw11)*invA;
-    srcB=(source[q00+2]*a00*sw00+source[q10+2]*a10*sw10+source[q01+2]*a01*sw01+source[q11+2]*a11*sw11)*invA
+   for(let py=0;py<2;py++){
+    let y=y0+py,rowOff=y*S;
+    for(let px=0;px<2;px++){
+     let x=x0+px,o=(rowOff+x)*4;
+     let dx,dy,z,mixV,fm,gl,dent,srSum,sgSum,sbSum;
+     if(py===0){
+      if(px===0){dx=sdx0;dy=sdy0;z=dp0;mixV=mx0;fm=fm0;gl=gl0;dent=sk0;srSum=mr0;sgSum=mg0;sbSum=mb0}
+      else{dx=(sdx0+sdx1)*.5;dy=(sdy0+sdy1)*.5;z=(dp0+dp1)*.5;mixV=(mx0+mx1)*.5;fm=(fm0+fm1)*.5;gl=(gl0+gl1)*.5;dent=(sk0+sk1)*.5;srSum=(mr0+mr1)*.5;sgSum=(mg0+mg1)*.5;sbSum=(mb0+mb1)*.5}
+     }else{
+      if(px===0){dx=(sdx0+sdx2)*.5;dy=(sdy0+sdy2)*.5;z=(dp0+dp2)*.5;mixV=(mx0+mx2)*.5;fm=(fm0+fm2)*.5;gl=(gl0+gl2)*.5;dent=(sk0+sk2)*.5;srSum=(mr0+mr2)*.5;sgSum=(mg0+mg2)*.5;sbSum=(mb0+mb2)*.5}
+      else{dx=(sdx0+sdx1+sdx2+sdx3)*.25;dy=(sdy0+sdy1+sdy2+sdy3)*.25;z=(dp0+dp1+dp2+dp3)*.25;mixV=(mx0+mx1+mx2+mx3)*.25;fm=(fm0+fm1+fm2+fm3)*.25;gl=(gl0+gl1+gl2+gl3)*.25;dent=(sk0+sk1+sk2+sk3)*.25;srSum=(mr0+mr1+mr2+mr3)*.25;sgSum=(mg0+mg1+mg2+mg3)*.25;sbSum=(mb0+mb1+mb2+mb3)*.25}
+     }
+     let u=x+dx;if(u<2)u=2;else if(u>429)u=429;
+     let v=y+dy;if(v<2)v=2;else if(v>429)v=429;
+     let pi=(v|0)*S+(u|0);
+     let ufx=u*.5,ufy=v*.5,ui=ufx|0,uy=ufy|0;
+     let utx=ufx-ui,uty=ufy-uy,uitx=1-utx,uity=1-uty;
+     let l00=uy*N+ui,l01=l00+N;
+     let opening=cut[l00]*uitx*uity+cut[l00+1]*utx*uity+cut[l01]*uitx*uty+cut[l01+1]*utx*uty;
+     let crack=0,light=1;
+     if(hard){
+      let cell=tiles[cellIndexHi[pi]];
+      if(cell.state===2){
+       opening=1;
+       if(nut&&cell.weight<.96)opening=.12;
+       else if((mode==='mint'||mode==='bar')&&cell.weight<.84)opening=.24
+      }else if(cell.state===1){
+       let edge=jointHi[pi],cr=1-edge*.88;
+       if(cr>0)crack=cr*.34;
+       light+=shineSideHi[pi]*.1
+      }
+      if(egg&&cell.state===2){
+       if(tiles[cellIndexHi[pi-2]].state!==2||tiles[cellIndexHi[pi-S*2]].state!==2)light*=.78
+      }
+     }
+     let zMix=z;
+     if(hasSnow){
+      let sxD=x-216,syD=y-216,t=(snow*297-sqrt(sxD*sxD+syD*syD)+fm*180)/46;
+      if(t<0)t=0;else if(t>1)t=1;
+      if(t>opening)opening=t;z+=t*(1+.65*gl)
+     }
+     let efRaw=(z+fm*(z*3<1?z*3:1)-.042)*3.75;
+     let edgeFlow=efRaw<0?0:efRaw>1?1:efRaw;
+     let wet=0,wr=0,wg=0,wb=0,ax=0,ay=0;
+     if(edgeFlow>0){
+      let pr=red,pg=green,pb=blue;
+      if(zMix>.005){
+       let invZ=1/(zMix>.001?zMix:.001);
+       let sr=srSum*invZ;if(sr<0)sr=0;else if(sr>255)sr=255;
+       let sg=sgSum*invZ;if(sg<0)sg=0;else if(sg>255)sg=255;
+       let sb=sbSum*invZ;if(sb<0)sb=0;else if(sb>255)sb=255;
+       if(hasSnow){
+        let sw=zMix/(z>.001?z:.001);if(sw>1)sw=1;
+        pr=sr*sw+red*(1-sw);pg=sg*sw+green*(1-sw);pb=sb*sw+blue*(1-sw)
+       }else{pr=sr;pg=sg;pb=sb}
+      }
+      let f=1.36/(.38+z*.3);
+      ax=dGradX*f+.065*gl;
+      ay=dGradY*f+.092*gl;
+      let luma=(.85+.38*ax+.44*ay)/sqrt(1+ax*ax+ay*ay);
+      if(luma<0)luma=0;else if(luma>1)luma=1;
+      let l2=luma*luma,l4=l2*l2,l8=l4*l4,l16=l8*l8,l32=l16*l16,l64=l32*l32;
+      let edgeFade=(edgeFlow-.12)/.44;if(edgeFade<0)edgeFade=0;else if(edgeFade>1)edgeFade=1;
+      let mc=1-abs(z-.22)*4.4;if(mc<0)mc=0;
+      let meniscus=mc*.14*edgeFade;
+      let marble=mixV/(z>.01?z:.01);
+      let pinpoint=l64*(.22+.12*marble+.08*gl);
+      let oz=1-z;if(oz<0)oz=0;
+      let shine=(l32*.76+pinpoint+l4*.12+meniscus+.08*oz+.02)*wetBoost;
+      let val=.62+.4*luma+.16*marble+fm*.66+.09*gl;
+      if(index===25)shine=.34+gl*.25;
+      if(index===31||index===28||index===24)shine+=.16*marble;
+      if(mode==='chicken'||mode==='tanghulu'||mode==='cornrib')shine+=.16;
+      else if(mode==='melon'||mode==='ikura'||mode==='ramune')shine+=.2;
+      else if(mode==='taro')shine+=.11;
+      else if(mode==='jelly')shine+=.22+gl*.18;
+      if(shine<0)shine=0;else if(shine>1)shine=1;
+      shine*=edgeFade;
+      let invS=1-shine;
+      wr=pr*val*invS+255*shine;wg=pg*val*invS+253*shine;wb=pb*val*invS+242*shine;
+      wet=edgeFlow;
+      if(edgeFlow>.05&&edgeFlow<.42)light*=1-(edgeFlow-.05)*.22
+     }
+     let lm=1-dent*(bread?.29:soft?.18:.115)-relief-crack;
+     light*=lm<.44?.44:lm>1.32?1.32:lm;
+     let srcR=0,srcG=0,srcB=0,aSum=0;
+     if(dx>-.05&&dx<.05&&dy>-.05&&dy<.05&&bBase){
+      srcR=bBase[o];srcG=bBase[o+1];srcB=bBase[o+2];aSum=bBase[o+3]
+     }else{
+      let su=clamp(u*ratio,0,w-1.001),sv=clamp(v*ratio,0,hSrc-1.001);
+      let sx0=su|0,sy0=sv|0,stx=su-sx0,sty=sv-sy0;
+      let sw00=(1-stx)*(1-sty),sw10=stx*(1-sty),sw01=(1-stx)*sty,sw11=stx*sty;
+      let q00=(sy0*w+sx0)*4,q10=q00+4,q01=q00+w*4,q11=q01+4;
+      let a00=source[q00+3],a10=source[q10+3],a01=source[q01+3],a11=source[q11+3];
+      aSum=a00*sw00+a10*sw10+a01*sw01+a11*sw11;
+      if(aSum>.5){
+       let invA=1/aSum;
+       srcR=(source[q00]*a00*sw00+source[q10]*a10*sw10+source[q01]*a01*sw01+source[q11]*a11*sw11)*invA;
+       srcG=(source[q00+1]*a00*sw00+source[q10+1]*a10*sw10+source[q01+1]*a01*sw01+source[q11+1]*a11*sw11)*invA;
+       srcB=(source[q00+2]*a00*sw00+source[q10+2]*a10*sw10+source[q01+2]*a01*sw01+source[q11+2]*a11*sw11)*invA
+      }
+     }
+     let a=aSum/255;
+     let cover=opening;
+     if(!hard&&mode!=='potato'&&mode!=='spiral'&&mode!=='palm'&&!bread){
+      cover=max(opening,mode==='fried'?1:mode==='berries'?.87:mode==='peach'?.91:1)
+     }
+     if(mode==='snow')cover=max(cover,snow);
+     if(mode==='berries'||mode==='peach')cover=max(cover,.88);
+     if(egg&&a<.66&&wet>0&&opened<2&&y<282)wet*=.05;
+     if(egg&&opened>1&&z>.27){
+      let tile=tiles[cellIndexHi[pi]];
+      if(tile&&tile.state===1&&y>203&&z>.81&&tile.weight<1.17)tile.loose=true;
+      if(tile&&tile.loose)cover=max(cover,clamp((z-.16)*2.7))
+     }
+     let blend=wet*(a>.55?cover:1);
+     if((mode==='bar'||mode==='mint')&&opening<.3&&opening>0)blend*=.2;
+     if(mode==='lotus')blend=0;
+     let core=opening;
+     if(egg&&core>.6&&stain[k00]>.04)blend=max(blend,clamp(stain[k00]*2.37));
+     if(boba||mode==='berries'||mode==='fried'||mode==='honey'||mode==='wine'||mode==='ikura')core*=.81;
+     let under=pi*4;
+     if(hasInnerImg&&(core>.04||blend>.04)){
+      let rx=clamp(floor(u+ax*6.5-dx*.25),0,S-1),ry=clamp(floor(v+ay*6.5-dy*.25),0,S-1);
+      under=(ry*S+rx)*4
+     }
+     let ink=(1-core)*(1-blend)*light,tint=core*(1-blend)*light;
+     let rr,gg,bb;
+     if(hasInnerImg&&blend>.04){
+      let glaze=clamp(.34+wet*.18);
+      rr=inside[under]*tint+(inside[under]*(1-glaze)+wr*glaze)*blend;
+      gg=inside[under+1]*tint+(inside[under+1]*(1-glaze)+wg*glaze)*blend;
+      bb=inside[under+2]*tint+(inside[under+2]*(1-glaze)+wb*glaze)*blend
+     }else{
+      rr=inside[under]*tint+wr*blend;
+      gg=inside[under+1]*tint+wg*blend;
+      bb=inside[under+2]*tint+wb*blend
+     }
+     if(mode==='camera'&&core>.2){
+      let shim=.5+.5*sin((x+y)*.08+now*.004);
+      rr+=shim*18*core;gg+=cos((x-y)*.07)*.5*16*core;bb+=22*core
+     }
+     if(boba&&opening>0){rr-=opening*7;gg-=opening*9;bb-=opening*6}
+     if(egg&&blend>.04){
+      let gleam=max(0,.2*gl+.074*fm+.05)*blend;
+      gg+=gleam*112;bb+=gleam*40
+     }
+     if(mode==='potato'&&opening>0){let grain=sin(.18*x+.26*y+gl*4)*7*opening;rr+=grain;gg+=grain}
+     if(bread&&dent>.1){let grain=fm*165*dent;rr+=grain;gg+=grain;bb+=grain}
+     output[o]=srcR*ink+rr;
+     output[o+1]=srcG*ink+gg;
+     output[o+2]=srcB*ink+bb;
+     output[o+3]=max(aSum,255*blend)
+    }
    }
-   let a=aSum/255;
-   let cover=opening;
-   if(!hard&&mode!=='potato'&&mode!=='spiral'&&mode!=='palm'&&!bread){
-    cover=max(opening,mode==='fried'?1:mode==='berries'?.87:mode==='peach'?.91:1)
-   }
-   if(mode==='snow')cover=max(cover,snow);
-   if(mode==='berries'||mode==='peach')cover=max(cover,.88);
-   if(egg&&a<.66&&wet>0&&opened<2&&y<282)wet*=.05;
-   if(egg&&opened>1&&z>.27){
-    let tile=scene.tiles[cellIndexHi[pi]];
-    if(tile&&tile.state===1&&y>203&&z>.81&&tile.weight<1.17)tile.loose=true;
-    if(tile&&tile.loose)cover=max(cover,clamp((z-.16)*2.7))
-   }
-   let blend=wet*(a>.55?cover:1);
-   if((mode==='bar'||mode==='mint')&&opening<.3&&opening>0)blend*=.2;
-   if(mode==='lotus')blend=0;
-   let core=opening;
-   if(egg&&core>.6&&stain[k00]>.04)blend=max(blend,clamp(stain[k00]*2.37));
-   if(boba||mode==='berries'||mode==='fried'||mode==='honey'||mode==='wine'||mode==='ikura')core*=.81;
-   let under=pi*4;
-   if(hasInnerImg&&(core>.04||blend>.04)){
-    let rx=clamp(floor(u+ax*6.5-dx*.25),0,S-1),ry=clamp(floor(v+ay*6.5-dy*.25),0,S-1);
-    under=(ry*S+rx)*4
-   }
-   let ink=(1-core)*(1-blend)*light,tint=core*(1-blend)*light;
-   let rr,gg,bb;
-   if(hasInnerImg&&blend>.04){
-    let glaze=clamp(.34+wet*.18);
-    rr=inside[under]*tint+(inside[under]*(1-glaze)+wr*glaze)*blend;
-    gg=inside[under+1]*tint+(inside[under+1]*(1-glaze)+wg*glaze)*blend;
-    bb=inside[under+2]*tint+(inside[under+2]*(1-glaze)+wb*glaze)*blend
-   }else{
-    rr=inside[under]*tint+wr*blend;
-    gg=inside[under+1]*tint+wg*blend;
-    bb=inside[under+2]*tint+wb*blend
-   }
-   if(mode==='camera'&&core>.2){
-    let shim=.5+.5*sin((x+y)*.08+now*.004);
-    rr+=shim*18*core;gg+=cos((x-y)*.07)*.5*16*core;bb+=22*core
-   }
-   if(mode==='jelly'){rr+=pulseJ*6*a;gg+=pulseJ*14*a;bb+=pulseJ*20*a}
-   if(boba&&opening>0){rr-=opening*7;gg-=opening*9;bb-=opening*6}
-   if(egg&&blend>.04){
-    let gleam=max(0,.2*gl+.074*fm+.05)*blend;
-    gg+=gleam*112;bb+=gleam*40
-   }
-   if(mode==='potato'&&opening>0){let grain=sin(.18*x+.26*y+gl*4)*7*opening;rr+=grain;gg+=grain}
-   if(bread&&dent>.1){let grain=fm*165*dent;rr+=grain;gg+=grain;bb+=grain}
-   output[o]=srcR*ink+rr;
-   output[o+1]=srcG*ink+gg;
-   output[o+2]=srcB*ink+bb;
-   output[o+3]=max(aSum,255*blend)
   }
  }
- body.c.putImageData(rgba,0,0);
- bodyReady=true
+ if(!bodyReady){
+  body.c.putImageData(rgba,0,0);bodyReady=true
+ }else if(maxX>minX&&maxY>minY){
+  let rx=max(0,minX-1),ry=max(0,minY-1),rw=min(S,maxX+1)-rx,rh=min(S,maxY+1)-ry;
+  try{body.c.putImageData(rgba,0,0,rx,ry,rw,rh)}catch(_){body.c.putImageData(rgba,0,0)}
+ }
 }
 // The seam presses into the filling. Contact draws a temporary, curved ridge
 // with highlights on the loaded side and an inset shadow below it.
@@ -10196,9 +10498,9 @@ function drawStuckShards(c){
    c.drawImage(s.img,ox,oy,s.w,s.h);
    if(s.gooCoat>.08){
     let sc=(typeof sampleSlimeColor==='function')?sampleSlimeColor(s.x,s.y):fill;
-    let ga=clamp(.36+s.gooCoat*.18,0,.54);
-    c.globalAlpha=al*s.gooCoat*.76;
-    oval(c,0,0,s.w*.35,s.h*.29,radial(c,-s.w*.06,-s.h*.06,s.w*.37,'rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+','+ga+')','rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+',0)'));
+    let ga=clamp(.32+s.gooCoat*.16,0,.48);
+    c.globalAlpha=al*s.gooCoat*.74;
+    oval(c,0,0,s.w*.35,s.h*.29,'rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+','+ga+')');
     c.globalAlpha=al*min(.42,s.gooCoat*.36);
     shape(c,[-s.w*.18,-s.h*.08,'Q',-s.w*.02,-s.h*.2,s.w*.14,-s.h*.06],null,'#fffaf0',1.15)
    }
@@ -10251,14 +10553,35 @@ function drawMarble(c){
  oval(c,x-r*.48,y-r*.2,2.8,2.2,'#ffffffea');
  c.restore()
 }
+function ensureBubbleSprite(){
+ if(bubbleSprite||typeof makeCanvas!=='function')return bubbleSprite;
+ try{
+  let cv=makeCanvas();cv.width=32;cv.height=32;
+  let cc=cv.getContext('2d');
+  oval(cc,16,16,13,13,radial(cc,11.8,11.8,15,'#ffffffd4','#c4f6ff40','#8ee3fa1c'),'#eefeffcc',1.6);
+  oval(cc,11.6,11.6,3.9,2.8,'#ffffffeb',null,0,-.6);
+  bubbleSprite=cv
+ }catch(_){bubbleSprite=null}
+ return bubbleSprite
+}
 function drawBubbles(c){
  if(!bubbles.length)return;
+ let sp=ensureBubbleSprite();
  c.save();
- for(let b of bubbles){
-  let fade=clamp(min(b.age/140,(b.life-b.age)/420));
-  c.globalAlpha=fade*.86;
-  oval(c,b.x,b.y,b.r,b.r,radial(c,b.x-b.r*.32,b.y-b.r*.32,b.r*1.15,'#ffffffc9','#c4f6ff38','#8ee3fa18'),'#eefeffcc',.9);
-  oval(c,b.x-b.r*.34,b.y-b.r*.34,b.r*.3,b.r*.22,'#ffffffeb',null,0,-.6)
+ if(sp){
+  for(let b of bubbles){
+   let fade=clamp(min(b.age/140,(b.life-b.age)/420));
+   let sz=b.r*2.46;
+   c.globalAlpha=fade*.86;
+   c.drawImage(sp,b.x-sz*.5,b.y-sz*.5,sz,sz)
+  }
+ }else{
+  for(let b of bubbles){
+   let fade=clamp(min(b.age/140,(b.life-b.age)/420));
+   c.globalAlpha=fade*.86;
+   oval(c,b.x,b.y,b.r,b.r,'#c4f6ff44','#eefeffcc',.9);
+   oval(c,b.x-b.r*.34,b.y-b.r*.34,b.r*.3,b.r*.22,'#ffffffeb',null,0,-.6)
+  }
  }
  c.restore()
 }
@@ -10347,11 +10670,11 @@ function render(c,t,now){
  c.globalAlpha=(a.stay?.92:clamp((a.life-a.age)/310))*(a.ice?.84:1);
  let r=a.sz;
  if(a.ice){
-  shape(c,a.poly,lin(c,-r,-r,r,r,'#eefaffd8',a.color,'#7cd5f599'),'rgba(165,228,248,.6)',.7);
+  shape(c,a.poly,a.color,'rgba(165,228,248,.62)',.7)
  }else{
-  let [cr,cg,cb]=parseCssColorRgb(a.color);
-  let darkC='rgb('+((cr*.68)|0)+','+((cg*.68)|0)+','+((cb*.68)|0)+')';
-  shape(c,a.poly,lin(c,-r,-r,r,r,a.color,a.color,darkC),'rgba(42,22,10,.22)',.6)
+  let dc=a.darkC;
+  if(!dc){let [cr,cg,cb]=parseCssColorRgb(a.color);dc=a.darkC='rgb('+((cr*.68)|0)+','+((cg*.68)|0)+','+((cb*.68)|0)+')'}
+  shape(c,a.poly,a.color,dc,.65)
  }
  })
  }
@@ -10415,17 +10738,29 @@ function render(c,t,now){
  }
  if(typeof drawShaker==='function')drawShaker(t,now)
 }
+function isTouchLayerEmpty(now){
+ return !fingers.size&&!ghosts.length&&!(typeof hapticKick!=='undefined'&&level>0&&hapticKick.ring>.05)&&!(typeof activeTopping!=='undefined'&&activeTopping)&&!(typeof shakerState!=='undefined'&&now<shakerState.burstUntil)
+}
 let ticking=false;
-function wake(){if(!ticking){ticking=true;requestAnimationFrame(frame)}}
+function wake(){clearAmbientTimer();if(!ticking){ticking=true;requestAnimationFrame(frame)}}
 function frame(){
  ticking=false;if(!playing())return;
  let now=Date.now(),dt=clamp(now-lastFrame,1,44);lastFrame=now;
- update(now,dt);redraw(now);
  let shardsMoving=stuckShards.some(s=>abs(s.vx)+abs(s.vy)>.05);
  let topActive=typeof hasActiveToppings==='function'&&hasActiveToppings();
  let isDarkFrame=typeof darkItems!=='undefined'&&darkItems.has(index);
  let kickActive=typeof hapticKick!=='undefined'&&hapticKick.ring>.04;
- if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||jellyRipples.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||isDarkFrame||marble||shardsMoving||topActive||kickActive||now<activeUntil||now-lastAction<1420)wake()
+ let marbleMoving=!!(marble&&(abs(marble.vx)+abs(marble.vy)>.05));
+ let activeMotion=fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||jellyRipples.length||cameraFlash>0||bagTearAnim>0||marbleMoving||shardsMoving||topActive||kickActive||now<activeUntil||now-lastAction<1420;
+ let ambientOnly=!activeMotion&&(isDarkFrame||mode==='jelly');
+ if(activeMotion){
+  update(now,dt);redraw(now);wake()
+ }else if(ambientOnly){
+  redraw(now);
+  ambientTimer=setTimeout(()=>{ambientTimer=0;if(playing())wake()},55)
+ }else{
+  update(now,dt);redraw(now)
+ }
 }
 
 
@@ -10562,11 +10897,12 @@ function frame(){
    if(refs.touchCanvas !== undefined)touchCanvas = refs.touchCanvas;
    if(refs.beatCanvas !== undefined)beatCanvas = refs.beatCanvas;
    if(refs.woodCanvas !== undefined)woodCanvas = refs.woodCanvas;
+   touchWasDrawn = true;beatWasDrawn = true;
    syncWood(true);redraw(Date.now())
   },
   onHide(){cancelAll();stopFeedback()},
   onShow(){syncWood(false);redraw(Date.now());wake()},
-  destroy(){destroyed = true;cancelAll();stopFeedback();thumbCache.clear()},
+  destroy(){destroyed = true;cancelAll();stopFeedback();disposeWoodCaches();thumbCache.clear()},
   getSnapshot,
   inspect(){
    return {

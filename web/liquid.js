@@ -2,8 +2,14 @@
 // A smooth surface is reconstructed from the parcels after the contact solve.
 const N=216,NN=N*N,field=()=>new Float32Array(NN);
 const stain=field(),depth=field(),mixing=field(),foam=field(),gloss=field();
+const velX=field(),velY=field(),foamBase=field(),glossBase=field();
 const mixR=field(),mixG=field(),mixB=field();
 const stainR=field(),stainG=field(),stainB=field();
+const _svOut={vx:0,vy:0,depth:0};
+for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
+ foamBase[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
+ glossBase[k]=noise(x*.049,y*.065)
+}
 function blendPigment(r1,g1,b1,r2,g2,b2,t){
  let s=1-t;
  return [clamp(r1*s+r2*t,0,255),clamp(g1*s+g2*t,0,255),clamp(b1*s+b2*t,0,255)]
@@ -124,20 +130,22 @@ function injectColorDrops(x,y,rgb,count=10,radius=24){
  if(drops.length)drawSurface(1)
 }
 function drawSurface(step){
- depth.fill(0);mixing.fill(0);mixR.fill(0);mixG.fill(0);mixB.fill(0);
+ depth.fill(0);mixing.fill(0);mixR.fill(0);mixG.fill(0);mixB.fill(0);velX.fill(0);velY.fill(0);
  let visc=(typeof diyState!=='undefined'&&diyState.viscosity!==undefined)?diyState.viscosity:1;
  let dome=visc===0?.93:visc===2?1.12:1.04;
+ let tall=index===0?.79:(mode==='chicken'||mode==='tanghulu'||mode==='melon'||mode==='ramune'||mode==='cornrib'||mode==='taro'||mode==='jelly')?.95:.91;
  for(let p of drops){
- let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68*dome;
- let ry=rx*(index===0?.79:(mode==='chicken'||mode==='tanghulu'||mode==='melon'||mode==='ramune'||mode==='cornrib'||mode==='taro'||mode==='jelly')?.95:.91);
+ let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68*dome,invRx=1/rx,invRy=1/(rx*tall),ry=rx*tall;
  let cx=p.x*.5,cy=p.y*.5,fromX=max(1,floor(cx-rx)),toX=min(N-2,Math.ceil(cx+rx)),fromY=max(1,floor(cy-ry)),toY=min(N-2,Math.ceil(cy+ry));
- let wave=1+.048*sin(p.age*.0065+p.m*6.283)*(abs(p.vx)+abs(p.vy)>.12?1:.35);
+ let pvx=p.vx,pvy=p.vy,pcr=p.cr,pcg=p.cg,pcb=p.cb,pm=p.m;
+ let wave=.82*(1+.048*sin(p.age*.0065+pm*6.283)*(abs(pvx)+abs(pvy)>.12?1:.35));
  for(let j=fromY;j<=toY;j++){
- let w=1-((j-cy)/ry)**2;
+ let dyN=(j-cy)*invRy,w=1-dyN*dyN;
  for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
- let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.088;if(v<=0)continue;
- let h=v*v*.82*wave;depth[k]+=h;mixing[k]+=h*p.m;
- mixR[k]+=h*p.cr;mixG[k]+=h*p.cg;mixB[k]+=h*p.cb
+ let dxN=(i-cx)*invRx,v=w-dxN*dxN+foam[k]*.33+gloss[k]*.088;if(v<=0)continue;
+ let h=v*v*wave;depth[k]+=h;mixing[k]+=h*pm;
+ mixR[k]+=h*pcr;mixG[k]+=h*pcg;mixB[k]+=h*pcb;
+ velX[k]+=h*pvx;velY[k]+=h*pvy
  }}
  }
 }
@@ -166,30 +174,38 @@ function moveFluid(now,ms){
  let gravMul=visc===0?1.25:visc===2?.52:.88;
  let coh=visc===0?.075:visc===2?.34:.23;
  let memMul=visc===0?.82:visc===2?1.36:1.18;
- let rangeSqMul=visc===0?4.6:visc===2?6.4:5.5;
+ let rangeSqMul=visc===0?4.6:visc===2?6.4:5.5,rangeMul=sqrt(rangeSqMul);
+ let friction=Math.pow(frBase+.09*flow,step);
+ let grav=(unbagged?.075:.137)*flow*gravMul*step;
+ let fGrip=visc===2?.62:.54;
+ let maxV=0,minAge=1e9,hadPockets=pockets.length>0;
  for(let a of drops){
  a.age+=ms;
- let friction=Math.pow(frBase+.09*flow,step);
+ if(a.age<minAge)minAge=a.age;
  a.vx*=friction;a.vy*=friction;
- a.vy+=(unbagged?.075:.137)*flow*gravMul*step*clamp(1-a.age/1150);
+ a.vy+=grav*clamp(1-a.age/1150);
  for(let p of fingers.values()){
  let x=a.x-p.x,y=a.y-p.y,d=sqrt(x*x+y*y)+.04,q=clamp(1-d/93);
  let eff=q*q*(.35+flow*.58)/step;
- a.vx+=p.speedX*eff*(visc===2?.62:.54);a.vy+=p.speedY*eff*(visc===2?.62:.54);
+ a.vx+=p.speedX*eff*fGrip;a.vy+=p.speedY*eff*fGrip;
  let press=clamp(1-d/41)*.38*p.depth*step*clamp(1-(now-(p.opened||p.born))/480);
  a.vx+=press*x/d;a.vy+=press*y/d
  }
  }
- for(let i=0;i<drops.length;i++){
- let a=drops[i];
- for(let j=i+1;j<drops.length;j++){
- let b=drops[j],x=a.x-b.x,y=a.y-b.y,r=(a.r+b.r)*.491;
- let sq=x*x+y*y;if(sq>r*r*rangeSqMul)continue;
+ let dn=drops.length;
+ for(let i=0;i<dn;i++){
+ let a=drops[i],ax=a.x,ay=a.y,ar=a.r;
+ for(let j=i+1;j<dn;j++){
+ let b=drops[j],r=(ar+b.r)*.491,rMax=r*rangeMul;
+ let x=ax-b.x;if(x>rMax||x<-rMax)continue;
+ let y=ay-b.y;if(y>rMax||y<-rMax)continue;
+ let sq=x*x+y*y;if(sq>rMax*rMax)continue;
  let d=sqrt(sq)+.05,q=clamp((r-d)/r,-.28,.89);
  let f=q*(q>0?.48:coh)*step/d,dx=x*f,dy=y*f;
  a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
  if(d<r*1.55){
-  let relV=hypot(a.vx-b.vx,a.vy-b.vy),w=clamp(1-d/(r*1.55));
+  let dvx=a.vx-b.vx,dvy=a.vy-b.vy;
+  let relV=sqrt(dvx*dvx+dvy*dvy),w=clamp(1-d/(r*1.55));
   let rate=clamp((.004+relV*.018)*w*step,.002,.065)*.5;
   let dr=(b.cr-a.cr)*rate,dg=(b.cg-a.cg)*rate,db=(b.cb-a.cb)*rate;
   a.cr+=dr;a.cg+=dg;a.cb+=db;
@@ -197,10 +213,12 @@ function moveFluid(now,ms){
  }
  }}
  for(let a of drops){
+ let spd=abs(a.vx)+abs(a.vy);if(spd>maxV)maxV=spd;
  let s=min(1,12/(.01+sqrt(a.vx*a.vx+a.vy*a.vy)));
  a.x+=a.vx*s*step;a.y+=a.vy*s*step;
  confine(a,2+a.r*.48,step)
  }
+ if(!hadPockets&&fingers.size===0&&maxV<.015&&minAge>145)return;
  drawSurface(step);
  // A thin coating sticks to the food, bridging separated streams.
  let memory=(({egg:.38,peach:.41,berries:.39,potato:.3,chicken:.42,tanghulu:.36,melon:.38,ikura:.34,cornrib:.35,taro:.44,ramune:.28,jelly:.32})[mode]||.17)*memMul;
@@ -222,9 +240,7 @@ function moveFluid(now,ms){
 function resetLiquid(){
  for(let w of walls){w.stretch=w.speed=w.load=0;w.target=w.center=216}
  drops=[];pockets=[];activeUntil=0;depth.fill(0);stain.fill(0);mixing.fill(0);edgeLoad.fill(0);
+ velX.fill(0);velY.fill(0);
  mixR.fill(0);mixG.fill(0);mixB.fill(0);stainR.fill(0);stainG.fill(0);stainB.fill(0);
- for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
- foam[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
- gloss[k]=noise(x*.049,y*.065)
- }
+ foam.set(foamBase);gloss.set(glossBase)
 }

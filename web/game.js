@@ -1,6 +1,6 @@
 const paper=$('wood'),board=$('surface'),ctx=board.getContext('2d'),overlay=$('touch').getContext('2d'),meter=$('beat').getContext('2d');
 ctx.scale(2,2);overlay.scale(2,2);meter.scale(2,2);
-let lastDark=null;
+let lastDark=null,woodCache=null,darkWoodCache=null,woodSize='',touchDirty=true,beatDirty=true;
 function isDarkItem(n){return typeof darkItems!=='undefined'&&darkItems.has(n)}
 function getWave2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:Math.min(18,Math.max(0,items.length-24))},(_,i)=>24+i)}
 function getFullOrder(){
@@ -30,11 +30,21 @@ function getItemSeries(id){
 }
 function background(force=false){
  let dark=isDarkItem(index);
- let k=min(1.5,1600/innerWidth,1480/innerHeight);
+ let k=min(.85,640/max(1,innerWidth),960/max(1,innerHeight));
  let w=Math.max(1,Math.round(innerWidth*k)),h=Math.max(1,Math.round(innerHeight*k));
- if(!force&&lastDark===dark&&paper.width===w&&paper.height===h)return;
- lastDark=dark;paper.width=w;paper.height=h;
- (dark&&typeof darkWood==='function'?darkWood:wood)({el:paper,c:paper.getContext('2d')});
+ let key=w+'x'+h;
+ if(!force&&lastDark===dark&&woodSize===key&&paper.width===w&&paper.height===h)return;
+ lastDark=dark;
+ if(woodSize!==key){woodSize=key;woodCache=null;darkWoodCache=null}
+ if(paper.width!==w||paper.height!==h){paper.width=w;paper.height=h}
+ let buf=dark?darkWoodCache:woodCache;
+ if(!buf){
+  buf=makeCanvas();buf.width=w;buf.height=h;
+  (dark&&typeof darkWood==='function'?darkWood:wood)({el:buf,c:buf.getContext('2d')});
+  if(dark)darkWoodCache=buf;else woodCache=buf
+ }
+ const pc=paper.getContext('2d');
+ pc.save();pc.setTransform(1,0,0,1,0,0);pc.drawImage(buf,0,0);pc.restore();
  let meta=document.querySelector('meta[name="theme-color"]');
  if(meta)meta.content=dark?'#141928':'#e5c3a1'
 }
@@ -42,9 +52,19 @@ let resizeTimer,toastTimer;
 window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>background(true),160)});
 function playing(){return !$('play').hidden&&!document.hidden}
 function redraw(now){
- ctx.clearRect(0,0,S,S);overlay.clearRect(0,0,S,S);render(ctx,overlay,now);
+ ctx.clearRect(0,0,S,S);
+ const touchEmpty=typeof isTouchLayerEmpty==='function'&&isTouchLayerEmpty(now);
+ if(!touchEmpty){overlay.clearRect(0,0,S,S);touchDirty=true}
+ else if(touchDirty){overlay.clearRect(0,0,S,S);touchDirty=false}
+ render(ctx,overlay,now);
  updateBagBtn();
- if(index>=24){meter.clearRect(0,0,206,28);beat(meter,103,14,now)}
+ if(index>=24){
+  const hasBeat=typeof beatLog!=='undefined'&&beatLog.length>0;
+  let fresh=false;
+  if(hasBeat){for(let i=beatLog.length-1;i>=0;i--){if(now-beatLog[i][0]<1100){fresh=true;break}}}
+  if(fresh){meter.clearRect(0,0,206,28);beat(meter,103,14,now);beatDirty=true}
+  else if(beatDirty){meter.clearRect(0,0,206,28);beatDirty=false}
+ }
 }
 let lastBagUi='';
 function updateBagBtn(){
@@ -81,6 +101,7 @@ function refresh(){
   $('count').textContent=String(index+1).padStart(2,'0')+' / 24'
  }
  $('pulse').hidden=!extra;
+ touchDirty=true;beatDirty=true;
  updateBagBtn();
  redraw(Date.now());wake()
 }
@@ -612,8 +633,10 @@ function queueThumb(id,slot,token){
 function pumpThumbs(token){
  thumbTimer=0;
  if(token!==shelfToken)return;
- let batch=thumbQueue.splice(0,2);
- for(let [id,slot] of batch){
+ const t0=typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+ let count=0;
+ while(thumbQueue.length&&count<3){
+  let [id,slot]=thumbQueue.shift();
   if(slot.dataset.loaded)continue;
   slot.dataset.loaded='1';
   const url=getThumbUrl(id);
@@ -622,6 +645,9 @@ function pumpThumbs(token){
    img.className='thumb-img';img.alt='';img.decoding='async';img.src=url;
    slot.replaceChildren(img)
   }
+  count++;
+  const nowT=typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+  if(nowT-t0>=8)break
  }
  if(thumbQueue.length)thumbTimer=requestAnimationFrame(()=>pumpThumbs(token))
 }

@@ -59,6 +59,8 @@ function createSquishyEngine(opts){
  let beatCanvas = opts.beatCanvas || null;
  let woodCanvas = opts.woodCanvas || null;
  let destroyed = false, deskDark = null, woodDrawn = false, lastTriedSize = -1;
+ let woodCache = null, darkWoodCache = null, woodCacheW = 0, woodCacheH = 0;
+ let touchWasDrawn = true, beatWasDrawn = true;
  const thumbCache = new Map();
  function makeCanvas(w, h){
   const cw = Math.max(1, Math.round(w || 432));
@@ -96,28 +98,36 @@ function createSquishyEngine(opts){
  }
  function showHint(s){if(opts.onHint)opts.onHint(String(s || ''))}
  function notify(s){if(opts.onToast)opts.onToast(String(s || ''))}
+ function disposeWoodCaches(){
+  if(woodCache && woodCache.dispose)woodCache.dispose();
+  if(darkWoodCache && darkWoodCache.dispose)darkWoodCache.dispose();
+  woodCache = null;darkWoodCache = null;woodCacheW = 0;woodCacheH = 0
+ }
  function syncWood(force){
   if(!woodCanvas || typeof woodCanvas.getContext !== 'function')return;
   const dark = typeof darkItems !== 'undefined' && darkItems.has(index);
-  if(!force && woodDrawn && deskDark === dark)return;
-  deskDark = dark;woodDrawn = true;
   const w = Math.max(1, Math.round(woodCanvas.width || opts.windowWidth || 375));
   const h = Math.max(1, Math.round(woodCanvas.height || opts.windowHeight || 667));
+  if(w !== woodCacheW || h !== woodCacheH){
+   disposeWoodCaches();woodCacheW = w;woodCacheH = h;woodDrawn = false
+  }
+  if(!force && woodDrawn && deskDark === dark)return;
+  deskDark = dark;woodDrawn = true;
   const wctx = woodCanvas.getContext('2d');
   if(!wctx)return;
-  const drawFn = dark && typeof darkWood === 'function' ? darkWood : wood;
-  const scale = Math.min(1, 540 / Math.max(1, w), 960 / Math.max(1, h));
-  const lw = Math.max(1, Math.round(w * scale)), lh = Math.max(1, Math.round(h * scale));
-  if(lw === w && lh === h){
-   drawFn({ el: woodCanvas, c: wctx })
-  }else{
+  let cached = dark ? darkWoodCache : woodCache;
+  if(!cached){
+   const drawFn = dark && typeof darkWood === 'function' ? darkWood : wood;
+   const scale = Math.min(1, 540 / Math.max(1, w), 960 / Math.max(1, h));
+   const lw = Math.max(1, Math.round(w * scale)), lh = Math.max(1, Math.round(h * scale));
    const tmp = makeCanvas(lw, lh);tmp.width = lw;tmp.height = lh;
    const tc = tmp.getContext('2d');
    drawFn({ el: tmp, c: tc });
-   wctx.save();wctx.setTransform(1, 0, 0, 1, 0, 0);wctx.clearRect(0, 0, w, h);
-   wctx.drawImage(tmp, 0, 0, w, h);wctx.restore();
-   if(tmp.dispose)tmp.dispose()
+   if(dark)darkWoodCache = tmp;else woodCache = tmp;
+   cached = tmp
   }
+  wctx.save();wctx.setTransform(1, 0, 0, 1, 0, 0);wctx.clearRect(0, 0, w, h);
+  wctx.drawImage(cached, 0, 0, w, h);wctx.restore()
  }
  function getFullOrder(){
   const w2 = typeof wave2Order !== 'undefined' ? wave2Order : [];
@@ -182,24 +192,50 @@ function createSquishyEngine(opts){
    const sScale = (screenCanvas.width || S) / S;
    const tctx = touchCanvas && typeof touchCanvas.getContext === 'function' ? touchCanvas.getContext('2d') : sctx;
    const tScale = touchCanvas && touchCanvas !== screenCanvas ? ((touchCanvas.width || S) / S) : sScale;
+   const touchEmpty = tctx !== sctx && typeof isTouchLayerEmpty === 'function' && isTouchLayerEmpty(tNow);
    sctx.save();sctx.setTransform(sScale, 0, 0, sScale, 0, 0);sctx.clearRect(0, 0, S, S);
    if(tctx !== sctx){
-    tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);tctx.clearRect(0, 0, S, S)
+    if(touchEmpty){
+     if(touchWasDrawn){
+      tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);tctx.clearRect(0, 0, S, S);tctx.restore();
+      touchWasDrawn = false
+     }
+    }else{
+     tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);tctx.clearRect(0, 0, S, S);
+     touchWasDrawn = true
+    }
    }
-   render(sctx, tctx, tNow);
-   if(tctx !== sctx)tctx.restore();
+   if(touchEmpty && tctx !== sctx){
+    tctx.save();tctx.setTransform(tScale, 0, 0, tScale, 0, 0);
+    render(sctx, tctx, tNow);
+    tctx.restore()
+   }else{
+    render(sctx, tctx, tNow);
+    if(tctx !== sctx)tctx.restore()
+   }
    sctx.restore()
   }
   if(beatCanvas && typeof beatCanvas.getContext === 'function' && index >= 24){
    const bctx = beatCanvas.getContext('2d');
    const bx = (beatCanvas.width || 206) / 206, by = (beatCanvas.height || 28) / 28;
-   bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
-   beat(bctx, 103, 14, tNow);
-   bctx.restore()
+   if(typeof beatLog !== 'undefined' && beatLog.length === 0){
+    if(beatWasDrawn){
+     bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
+     beat(bctx, 103, 14, tNow);
+     bctx.restore();
+     beatWasDrawn = false
+    }
+   }else{
+    bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
+    beat(bctx, 103, 14, tNow);
+    bctx.restore();
+    beatWasDrawn = true
+   }
   }
   if(tried.size !== lastTriedSize)emitState()
  }
  function refresh(){
+  beatWasDrawn = true;touchWasDrawn = true;
   syncWood(false);
   redraw(Date.now());
   wake();
@@ -355,11 +391,12 @@ const mpFooter=`
    if(refs.touchCanvas !== undefined)touchCanvas = refs.touchCanvas;
    if(refs.beatCanvas !== undefined)beatCanvas = refs.beatCanvas;
    if(refs.woodCanvas !== undefined)woodCanvas = refs.woodCanvas;
+   touchWasDrawn = true;beatWasDrawn = true;
    syncWood(true);redraw(Date.now())
   },
   onHide(){cancelAll();stopFeedback()},
   onShow(){syncWood(false);redraw(Date.now());wake()},
-  destroy(){destroyed = true;cancelAll();stopFeedback();thumbCache.clear()},
+  destroy(){destroyed = true;cancelAll();stopFeedback();disposeWoodCaches();thumbCache.clear()},
   getSnapshot,
   inspect(){
    return {
