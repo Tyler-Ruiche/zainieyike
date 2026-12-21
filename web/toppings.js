@@ -22,6 +22,9 @@ let _topLastShake = 0, _topLastClink = 0, _topLastPop = 0, _topLastCrumble = 0;
 let _topLastPopBleed = 0, _topLastCaramelBleed = 0;
 const _emptyFingers = [];
 const _topSprites = Object.create(null);
+const _isMiniTop = typeof mini !== 'undefined' && mini;
+const MAX_TOPPINGS = _isMiniTop ? 90 : 150;
+const MAX_SPLATTERS = _isMiniTop ? 28 : 48;
 
 function parseHexRgb(hex) {
  if (!hex) return null;
@@ -111,7 +114,7 @@ function _shakerNozzle(x, y, tilt) {
 }
 
 function _pushTopping(item) {
- if (toppingItems.length >= 150) {
+ if (toppingItems.length >= MAX_TOPPINGS) {
   let dropIdx = 0;
   for (let i = 0; i < toppingItems.length; i++) {
    if (!toppingItems[i].intact && toppingItems[i].z <= 0.1) { dropIdx = i; break; }
@@ -122,7 +125,7 @@ function _pushTopping(item) {
 }
 
 function _pushSplatter(sp) {
- if (toppingSplatters.length >= 48) toppingSplatters.shift();
+ if (toppingSplatters.length >= MAX_SPLATTERS) toppingSplatters.shift();
  toppingSplatters.push(sp);
 }
 
@@ -202,7 +205,7 @@ function _getToppingSprite(key) {
  if (_topSprites[key]) return _topSprites[key];
  try {
   const sz = 52, half = 26, unit = 20;
-  const el = makeCanvas();
+  const el = makeCanvas(sz, sz);
   el.width = sz;
   el.height = sz;
   const sc = el.getContext('2d');
@@ -847,7 +850,7 @@ function drawShaker(t, now) {
   }
   t.strokeStyle = 'rgba(255,255,255,0.52)';
   t.lineWidth = 1.4;
-  t.setLineDash([3, 4]);
+  if (typeof t.setLineDash === 'function') t.setLineDash([3, 4]);
   for (let i = -1; i <= 1; i++) {
    t.beginPath();
    t.moveTo(i * 4.5, -35);

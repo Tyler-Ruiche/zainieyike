@@ -111,15 +111,16 @@ function releasePocket(x,y,mass,radius,dir,spread,now,delay=0){
  pockets.push({x,y,count:mass,i:0,r:radius,dir,spread,time:now+delay,period:clamp(310/mass,6,64)});
  activeUntil=max(activeUntil,now+delay+1650)
 }
+const MAX_DROPS=(typeof mini!=='undefined'&&mini)?96:160;
 function parcel(x,y,r,dir,speed,rgb){
- if(drops.length>=160)return;
+ if(drops.length>=MAX_DROPS)return;
  let [cr,cg,cb]=sampleInitialParcelRgb(x,y,rgb);
  let p={x,y,r,vx:cos(dir)*speed,vy:sin(dir)*speed,m:range(.1,1),age:0,cr,cg,cb};
  confine(p,r*.55,0);drops.push(p)
 }
 function injectColorDrops(x,y,rgb,count=10,radius=24){
  if(!rgb||rgb.length<3||!count)return;
- let overflow=drops.length+count-160;
+ let overflow=drops.length+count-MAX_DROPS;
  if(overflow>0)drops.splice(0,overflow);
  for(let i=0;i<count;i++){
   let dir=rand()*TAU,sp=range(.55,2.25),rr=radius*range(.74,1.18);

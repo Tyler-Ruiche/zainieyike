@@ -4,6 +4,9 @@ let stretchStep=0,pairDistance=0,lastStretch=0;
 let dxBag=0,dyBag=0,angle=0,lastAction=0;
 let diyState={fillHex:'',shellHex:'',shellImg:null,innerImg:null,viscosity:1,thread:'none',bubbles:0};
 let baseInside=null,stuckShards=[],slimeSpecks=[],lastFuseInject=0;
+const isMini=typeof mini!=='undefined'&&mini;
+const B=isMini?N:S;
+const MAX_SPECKS=isMini?110:240,MAX_SHARDS=isMini?44:76,MAX_SHARDS_SPLIT=isMini?52:84,MAX_PARTS=isMini?80:158,MAX_PARTS_CUSTOM=isMini?96:175;
 let baseLayer=null,baseCtx=null,base432=null,base32=null,out32=null,bubbleSprite=null,ambientTimer=0;
 const dirtyBlock=new Uint8Array(NN);
 const customMedia=new Map();
@@ -69,17 +72,17 @@ function parseCssColorRgb(col){
 function spawnSlimeSpecks(x,y,r,g,b,count){
  let css='rgb('+(r|0)+','+(g|0)+','+(b|0)+')';
  for(let i=0;i<count;i++){
-  if(slimeSpecks.length>=240)slimeSpecks.shift();
+  if(slimeSpecks.length>=MAX_SPECKS)slimeSpecks.shift();
   let a=rand()*TAU,sp=range(.35,1.8);
   slimeSpecks.push({x:x+cos(a)*range(0,9),y:y+sin(a)*range(0,9),vx:cos(a)*sp,vy:sin(a)*sp,r:range(.85,2.3),color:css,alpha:range(.72,.92)})
  }
 }
 function refreshBase432(){
  if(!scene||!scene.food)return;
- if(!baseLayer){baseLayer=makeCanvas();baseLayer.width=S;baseLayer.height=S;baseCtx=baseLayer.getContext('2d')}
- baseCtx.clearRect(0,0,S,S);
- baseCtx.drawImage(scene.food.el,0,0,S,S);
- base432=baseCtx.getImageData(0,0,S,S).data;
+ if(!baseLayer){baseLayer=makeCanvas(B,B);baseLayer.width=B;baseLayer.height=B;baseCtx=baseLayer.getContext('2d')}
+ baseCtx.clearRect(0,0,B,B);
+ baseCtx.drawImage(scene.food.el,0,0,B,B);
+ base432=baseCtx.getImageData(0,0,B,B).data;
  base32=new Uint32Array(base432.buffer)
 }
 function rebuildDiyTextures(){
@@ -276,7 +279,7 @@ function buildShardSprite(tile){
  let x1=min(S-1,tile.maxX+pad),y1=min(S-1,tile.maxY+pad);
  let w=x1-x0+1,h=y1-y0+1;
  if(w<4||h<4||w>120||h>120)return null;
- let sc=max(1,floor(D)),cv=makeCanvas();
+ let sc=max(1,floor(D)),cv=makeCanvas(w*sc,h*sc);
  cv.width=w*sc;cv.height=h*sc;
  let cc=cv.getContext('2d'),imgData=cc.createImageData(w*sc,h*sc),out=imgData.data;
  let src=scene.data,sw=scene.food.el.width,sh=scene.food.el.height,tidx=tile.idx;
@@ -321,7 +324,7 @@ function buildShardSprite(tile){
  return {img:cv,w,h,pad,ox:tile.cx-(x0+w*.5),oy:tile.cy-(y0+h*.5),cr:sumR/solid,cg:sumG/solid,cb:sumB/solid}
 }
 function spawnStuckShard(tile,impX=0,impY=0){
- if(stuckShards.length>=76)return;
+ if(stuckShards.length>=MAX_SHARDS)return;
  let sp=buildShardSprite(tile);
  if(!sp)return;
  let dx=tile.cx-impX,dy=tile.cy-impY,dd=hypot(dx,dy)||1;
@@ -373,9 +376,9 @@ function startGame(id){
  baseInside=interior(id);inside=baseInside;
  rebuildDiyTextures();
  scene.tiles=hard?shardMap():[];
- body=body||layer(1);rgba=rgba||pixels(body.c,S,S);
- if(!out32||out32.buffer!==rgba.data.buffer)out32=new Uint32Array(rgba.data.buffer);
- if(base32)out32.set(base32);else rgba.data.fill(0);
+ body=body||layer(1,B,B);rgba=rgba||pixels(body.c,B,B);
+ if(!out32||out32.buffer!==rgba.data.buffer||out32.length!==B*B)out32=new Uint32Array(rgba.data.buffer);
+ if(base32&&base32.length===out32.length)out32.set(base32);else rgba.data.fill(0);
  dirtyBlock.fill(0);
  fill=hexToRgb(diyState.fillHex||items[index][5]);
  marble=hasMarble(id)?{x:216,y:196,vx:0,vy:0,r:23,rot:0}:null;
@@ -408,7 +411,7 @@ function contactZone(x,y){
  return best
 }
 function fragments(x,y,r,n,size,dry=false){
- if(parts.length>158)return;
+ if(parts.length>MAX_PARTS)return;
  for(let i=0;i<n;i++){
  let t=rand()*TAU,d=r*range(.48,1.14),u=x+d*cos(t),v=y+d*sin(t),k=texel(u,v),s=scene.data;
  if(s[k+3]<100)continue;
@@ -422,7 +425,7 @@ function fragments(x,y,r,n,size,dry=false){
  }
 }
 function fragmentsCustom(x,y,r,n,size,palette,ice=false){
- if(parts.length>175)return;
+ if(parts.length>MAX_PARTS_CUSTOM)return;
  for(let i=0;i<n;i++){
   let t=rand()*TAU,d=r*range(.25,1.08),u=x+d*cos(t),v=y+d*sin(t);
   let speed=range(1.2,4.4),sz=size*range(.32,1.08);
@@ -837,7 +840,7 @@ function update(now,dt){
     if(s.y<lo){s.y=lo;s.vy*=-.2}else if(s.y>hi){s.y=hi;s.vy*=-.2}
    }
    if(s.tier===0&&s.grind>=.46){
-    if(stuckShards.length+nextShards.length<84){
+    if(stuckShards.length+nextShards.length<MAX_SHARDS_SPLIT){
      let perp=s.rot+Math.PI*.5,off=max(4,s.w*.2);
      for(let side of [-1,1]){
       let sc2=range(.46,.58);
@@ -965,6 +968,199 @@ function deform(p,force){
  }
 }
 
+function rebuildMini(now){
+ let source=scene.data,output=rgba.data,w=scene.food.el.width,hSrc=scene.food.el.height,ratio=D;
+ let snow=snowTime?clamp((now-snowTime-105)/570):0;
+ let [red,green,blue]=fill;
+ let egg=mode==='egg',bread=mode==='bun',nut=mode==='nuts',boba=mode==='boba'||mode==='tea',soft=recipe.flex>.8;
+ let hasInnerImg=!!getActiveDiy(index).innerImg;
+ let visc=diyState.viscosity===undefined?1:diyState.viscosity;
+ let wetBoost=visc===0?.86:visc===2?1.18:1.05;
+ let tiles=scene.tiles;
+ if(!out32||out32.buffer!==output.buffer||out32.length!==B*B)out32=new Uint32Array(output.buffer);
+ if(!bodyReady&&base32&&base32.length===out32.length){out32.set(base32);dirtyBlock.fill(0)}
+ let minX=B,minY=B,maxX=0,maxY=0;
+ let hasSnow=snow>0,bBase=base432,b32=base32,o32=out32;
+ for(let y=8;y<B-8;y++){
+  let ly=y<<1,rowOff=y*N;
+  for(let x=8;x<B-8;x++){
+   let k=rowOff+x,lx=x<<1,pi0=ly*S+lx;
+   let active=hasSnow||depth[k]!==0||stretchX[k]!==0||stretchY[k]!==0||sink[k]!==0||cut[k]!==0;
+   if(!active&&hard)active=tiles[cellIndexHi[pi0]].state!==0;
+   if(!active){
+    if(dirtyBlock[k]){
+     o32[k]=b32[k];dirtyBlock[k]=0;
+     if(x<minX)minX=x;if(x+1>maxX)maxX=x+1;
+     if(y<minY)minY=y;if(y+1>maxY)maxY=y+1
+    }
+    continue
+   }
+   dirtyBlock[k]=1;
+   if(x<minX)minX=x;if(x+1>maxX)maxX=x+1;
+   if(y<minY)minY=y;if(y+1>maxY)maxY=y+1;
+   let o=k<<2;
+   let dx=stretchX[k],dy=stretchY[k];
+   let u=lx+dx;if(u<2)u=2;else if(u>429)u=429;
+   let v=ly+dy;if(v<2)v=2;else if(v>429)v=429;
+   let pi=(v|0)*S+(u|0);
+   let opening=cut[k],crack=0,light=1;
+   if(hard){
+    let cell=tiles[cellIndexHi[pi]];
+    if(cell.state===2){
+     opening=1;
+     if(nut&&cell.weight<.96)opening=.12;
+     else if((mode==='mint'||mode==='bar')&&cell.weight<.84)opening=.24
+    }else if(cell.state===1){
+     let edge=jointHi[pi],cr=1-edge*.88;
+     if(cr>0)crack=cr*.34;
+     light+=shineSideHi[pi]*.1
+    }
+    if(egg&&cell.state===2){
+     if(tiles[cellIndexHi[pi-2]].state!==2||tiles[cellIndexHi[pi-S*2]].state!==2)light*=.78
+    }
+   }
+   let z=depth[k],zMix=z,mixV=mixing[k],fm=foam[k],gl=gloss[k];
+   if(hasSnow){
+    let sxD=lx-216,syD=ly-216,t=(snow*297-sqrt(sxD*sxD+syD*syD)+fm*180)/46;
+    if(t<0)t=0;else if(t>1)t=1;
+    if(t>opening)opening=t;z+=t*(1+.65*gl)
+   }
+   let efRaw=(z+fm*(z*3<1?z*3:1)-.042)*3.75;
+   let edgeFlow=efRaw<0?0:efRaw>1?1:efRaw;
+   let wet=0,wr=0,wg=0,wb=0,ax=0,ay=0;
+   if(edgeFlow>0){
+    let pr=red,pg=green,pb=blue;
+    if(zMix>.005){
+     let invZ=1/(zMix>.001?zMix:.001);
+     let sr=mixR[k]*invZ;if(sr<0)sr=0;else if(sr>255)sr=255;
+     let sg=mixG[k]*invZ;if(sg<0)sg=0;else if(sg>255)sg=255;
+     let sb=mixB[k]*invZ;if(sb<0)sb=0;else if(sb>255)sb=255;
+     if(hasSnow){
+      let sw=zMix/(z>.001?z:.001);if(sw>1)sw=1;
+      pr=sr*sw+red*(1-sw);pg=sg*sw+green*(1-sw);pb=sb*sw+blue*(1-sw)
+     }else{pr=sr;pg=sg;pb=sb}
+    }
+    let f=1.36/(.38+z*.3);
+    ax=(depth[k+1]-depth[k-1])*f+.065*gl;
+    ay=(depth[k+N]-depth[k-N])*f+.092*gl;
+    let luma=(.85+.38*ax+.44*ay)/sqrt(1+ax*ax+ay*ay);
+    if(luma<0)luma=0;else if(luma>1)luma=1;
+    let l2=luma*luma,l4=l2*l2,l8=l4*l4,l16=l8*l8,l32=l16*l16,l64=l32*l32;
+    let edgeFade=(edgeFlow-.12)/.44;if(edgeFade<0)edgeFade=0;else if(edgeFade>1)edgeFade=1;
+    let mc=1-abs(z-.22)*4.4;if(mc<0)mc=0;
+    let meniscus=mc*.14*edgeFade;
+    let marble=mixV/(z>.01?z:.01);
+    let pinpoint=l64*(.22+.12*marble+.08*gl);
+    let oz=1-z;if(oz<0)oz=0;
+    let shine=(l32*.76+pinpoint+l4*.12+meniscus+.08*oz+.02)*wetBoost;
+    let val=.62+.4*luma+.16*marble+fm*.66+.09*gl;
+    if(index===25)shine=.34+gl*.25;
+    if(index===31||index===28||index===24)shine+=.16*marble;
+    if(mode==='chicken'||mode==='tanghulu'||mode==='cornrib')shine+=.16;
+    else if(mode==='melon'||mode==='ikura'||mode==='ramune')shine+=.2;
+    else if(mode==='taro')shine+=.11;
+    else if(mode==='jelly')shine+=.22+gl*.18;
+    if(shine<0)shine=0;else if(shine>1)shine=1;
+    shine*=edgeFade;
+    let invS=1-shine;
+    wr=pr*val*invS+255*shine;wg=pg*val*invS+253*shine;wb=pb*val*invS+242*shine;
+    wet=edgeFlow;
+    if(edgeFlow>.05&&edgeFlow<.42)light*=1-(edgeFlow-.05)*.22
+   }
+   let dent=sink[k],rel=(sink[k+1]-sink[k-1]+sink[k+N]-sink[k-N])*1.45;
+   if(rel<-.22)rel=-.22;else if(rel>.26)rel=.26;
+   let lm=1-dent*(bread?.29:soft?.18:.115)-rel-crack;
+   light*=lm<.44?.44:lm>1.32?1.32:lm;
+   let srcR=0,srcG=0,srcB=0,aSum=0;
+   if(dx>-.08&&dx<.08&&dy>-.08&&dy<.08&&bBase){
+    srcR=bBase[o];srcG=bBase[o+1];srcB=bBase[o+2];aSum=bBase[o+3]
+   }else{
+    let su=clamp(u*ratio,0,w-1.001),sv=clamp(v*ratio,0,hSrc-1.001);
+    let sx0=su|0,sy0=sv|0,stx=su-sx0,sty=sv-sy0;
+    let sw00=(1-stx)*(1-sty),sw10=stx*(1-sty),sw01=(1-stx)*sty,sw11=stx*sty;
+    let q00=(sy0*w+sx0)*4,q10=q00+4,q01=q00+w*4,q11=q01+4;
+    let a00=source[q00+3],a10=source[q10+3],a01=source[q01+3],a11=source[q11+3];
+    aSum=a00*sw00+a10*sw10+a01*sw01+a11*sw11;
+    if(aSum>.5){
+     let invA=1/aSum;
+     srcR=(source[q00]*a00*sw00+source[q10]*a10*sw10+source[q01]*a01*sw01+source[q11]*a11*sw11)*invA;
+     srcG=(source[q00+1]*a00*sw00+source[q10+1]*a10*sw10+source[q01+1]*a01*sw01+source[q11+1]*a11*sw11)*invA;
+     srcB=(source[q00+2]*a00*sw00+source[q10+2]*a10*sw10+source[q01+2]*a01*sw01+source[q11+2]*a11*sw11)*invA
+    }
+   }
+   let a=aSum/255,cover=opening;
+   if(!hard&&mode!=='potato'&&mode!=='spiral'&&mode!=='palm'&&!bread){
+    cover=max(opening,mode==='fried'?1:mode==='berries'?.87:mode==='peach'?.91:1)
+   }
+   if(mode==='snow')cover=max(cover,snow);
+   if(mode==='berries'||mode==='peach')cover=max(cover,.88);
+   if(egg&&a<.66&&wet>0&&opened<2&&ly<282)wet*=.05;
+   if(egg&&opened>1&&z>.27){
+    let tile=tiles[cellIndexHi[pi]];
+    if(tile&&tile.state===1&&ly>203&&z>.81&&tile.weight<1.17)tile.loose=true;
+    if(tile&&tile.loose)cover=max(cover,clamp((z-.16)*2.7))
+   }
+   let blend=wet*(a>.55?cover:1);
+   if((mode==='bar'||mode==='mint')&&opening<.3&&opening>0)blend*=.2;
+   if(mode==='lotus')blend=0;
+   let core=opening;
+   if(egg&&core>.6&&stain[k]>.04)blend=max(blend,clamp(stain[k]*2.37));
+   if(boba||mode==='berries'||mode==='fried'||mode==='honey'||mode==='wine'||mode==='ikura')core*=.81;
+   let under=pi*4;
+   if(hasInnerImg&&(core>.04||blend>.04)){
+    let rx=clamp(floor(u+ax*6.5-dx*.25),0,S-1),ry=clamp(floor(v+ay*6.5-dy*.25),0,S-1);
+    under=(ry*S+rx)*4
+   }
+   let ink=(1-core)*(1-blend)*light,tint=core*(1-blend)*light;
+   let rr,gg,bb;
+   if(hasInnerImg&&blend>.04){
+    let glaze=clamp(.34+wet*.18);
+    rr=inside[under]*tint+(inside[under]*(1-glaze)+wr*glaze)*blend;
+    gg=inside[under+1]*tint+(inside[under+1]*(1-glaze)+wg*glaze)*blend;
+    bb=inside[under+2]*tint+(inside[under+2]*(1-glaze)+wb*glaze)*blend
+   }else{
+    rr=inside[under]*tint+wr*blend;
+    gg=inside[under+1]*tint+wg*blend;
+    bb=inside[under+2]*tint+wb*blend
+   }
+   if(mode==='camera'&&core>.2){
+    let shim=.5+.5*sin((lx+ly)*.08+now*.004);
+    rr+=shim*18*core;gg+=cos((lx-ly)*.07)*.5*16*core;bb+=22*core
+   }
+   if(boba&&opening>0){rr-=opening*7;gg-=opening*9;bb-=opening*6}
+   if(egg&&blend>.04){
+    let gleam=max(0,.2*gl+.074*fm+.05)*blend;
+    gg+=gleam*112;bb+=gleam*40
+   }
+   if(mode==='potato'&&opening>0){let grain=sin(.18*lx+.26*ly+gl*4)*7*opening;rr+=grain;gg+=grain}
+   if(bread&&dent>.1){let grain=fm*165*dent;rr+=grain;gg+=grain;bb+=grain}
+   output[o]=srcR*ink+rr;
+   output[o+1]=srcG*ink+gg;
+   output[o+2]=srcB*ink+bb;
+   output[o+3]=max(aSum,255*blend)
+  }
+ }
+ if(!bodyReady){
+  body.c.putImageData(rgba,0,0);bodyReady=true
+ }else if(maxX>minX&&maxY>minY){
+  let rx=minX>0?minX-1:0,ry=minY>0?minY-1:0;
+  let ex=maxX<B?maxX+1:B,ey=maxY<B?maxY+1:B;
+  let rw=ex-rx,rh=ey-ry;
+  if(rw*rh>=B*B*.65){
+   body.c.putImageData(rgba,0,0)
+  }else{
+   try{
+    let subIm=body.c.createImageData(rw,rh);
+    let sub32=new Uint32Array(subIm.data.buffer);
+    for(let row=0;row<rh;row++){
+     let srcOff=(ry+row)*B+rx;
+     sub32.set(o32.subarray(srcOff,srcOff+rw),row*rw)
+    }
+    body.c.putImageData(subIm,rx,ry)
+   }catch(_){body.c.putImageData(rgba,0,0)}
+  }
+ }
+}
 function rebuild(now){
  let source=scene.data,output=rgba.data,w=scene.food.el.width,hSrc=scene.food.el.height,ratio=D;
  if(!broken&&!fingers.size&&!ghosts.length)return;
@@ -975,6 +1171,7 @@ function rebuild(now){
  let f=mode==='bun'?Math.exp(-elapsed/246):mode==='jelly'?Math.exp(-elapsed/215)*cos(elapsed*.022):Math.exp(-elapsed/146)*cos(elapsed*.014);
  deform(p,p.depth*f)
  }
+ if(B===N){rebuildMini(now);return}
  let snow=snowTime?clamp((now-snowTime-105)/570):0;
  let [red,green,blue]=fill;
  let egg=mode==='egg',bread=mode==='bun',nut=mode==='nuts',boba=mode==='boba'||mode==='tea',soft=recipe.flex>.8;
@@ -1350,7 +1547,7 @@ function drawMarble(c){
 function ensureBubbleSprite(){
  if(bubbleSprite||typeof makeCanvas!=='function')return bubbleSprite;
  try{
-  let cv=makeCanvas();cv.width=32;cv.height=32;
+  let cv=makeCanvas(32,32);cv.width=32;cv.height=32;
   let cc=cv.getContext('2d');
   oval(cc,16,16,13,13,radial(cc,11.8,11.8,15,'#ffffffd4','#c4f6ff40','#8ee3fa1c'),'#eefeffcc',1.6);
   oval(cc,11.6,11.6,3.9,2.8,'#ffffffeb',null,0,-.6);
@@ -1551,7 +1748,7 @@ function frame(){
   update(now,dt);redraw(now);wake()
  }else if(ambientOnly){
   redraw(now);
-  ambientTimer=setTimeout(()=>{ambientTimer=0;if(playing())wake()},55)
+  ambientTimer=setTimeout(()=>{ambientTimer=0;if(playing())wake()},isMini?80:55)
  }else{
   update(now,dt);redraw(now)
  }

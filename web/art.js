@@ -29,7 +29,8 @@ function fastNoise(x,y){
  let e=a+(b-a)*u;return e+(c0+(d0-c0)*u-e)*v
 }
 function layer(scale=1,w=S,h=S){
- let el=makeCanvas();el.width=Math.round(w*scale);el.height=Math.round(h*scale);
+ const cw=Math.round(w*scale),ch=Math.round(h*scale);
+ let el=makeCanvas(cw,ch);el.width=cw;el.height=ch;
  let c=el.getContext('2d');c.scale(scale,scale);return {el,c,scale}
 }
 function pixels(c,w,h){

@@ -1,5 +1,22 @@
 let level=Number(read('level')||2),soundOn=read('sound')!=='0',lastBuzz=-1e5,lastNoise=-1e5,lastCrack=-1e5,lastPress=-1e5,beatLog=[],pending=[],context,bank={},failed=false;
 let lastMotion=-1e5,previous={},activeClips=[],audioVoices=new Set();
+let miniPoolOrder=[],audioOptSet=false,isDevtoolsCached=null;
+function isWechatDevtools(){
+ if(!mini)return false;
+ if(isDevtoolsCached!==null)return isDevtoolsCached;
+ try{if(api&&api.getDeviceInfo&&api.getDeviceInfo().platform==='devtools'){isDevtoolsCached=true;return true}}catch(_){}
+ try{if(api&&api.getSystemInfoSync&&api.getSystemInfoSync().platform==='devtools'){isDevtoolsCached=true;return true}}catch(_){}
+ isDevtoolsCached=false;return false
+}
+function touchPoolMru(id){
+ const i=miniPoolOrder.indexOf(id);
+ if(i>=0)miniPoolOrder.splice(i,1);
+ miniPoolOrder.push(id)
+}
+function destroyAudioPool(){
+ for(let a of Object.values(bank))try{if(a.stop)a.stop();if(a.destroy)a.destroy()}catch(_){}
+ bank={};miniPoolOrder=[]
+}
 const hasVibrate=!mini&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function';
 const isIos=!mini&&typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 let iosSwitchEl=null,lastIosPulse=0;
@@ -188,16 +205,26 @@ function prime(){
  if(!mini){
  if(!context)context=new (window.AudioContext||window.webkitAudioContext)();
  if(context.state==='suspended')context.resume()
+ }else if(!audioOptSet&&api&&api.setInnerAudioOption){
+ audioOptSet=true;
+ try{api.setInnerAudioOption({obeyMuteSwitch:false})}catch(_){}
  }
  for(let key of new Set(['down','up',contactSound(),recipe.rub]))prepare(key,previous[key]===0?1:0)
  }catch(_){}
 }
 function prepare(key,variation){
  let id=key+(variation||'');
- if(bank[id])return bank[id];
+ if(bank[id]){if(mini)touchPoolMru(id);return bank[id]}
  if(mini){
  if(!api.createInnerAudioContext)return;
- let a=api.createInnerAudioContext();a.src='sound/'+key+(variation||'')+'.wav';bank[id]=a
+ while(miniPoolOrder.length>=10){
+  let oldId=miniPoolOrder.shift(),old=bank[oldId];
+  if(old)try{if(old.stop)old.stop();if(old.destroy)old.destroy()}catch(_){}
+  delete bank[oldId]
+ }
+ let a=api.createInnerAudioContext();a.src='sound/'+key+(variation||'')+'.wav';
+ if(a.onError)a.onError(()=>{});
+ bank[id]=a;miniPoolOrder.push(id)
  }else if(context){
  let a=samplePCM(id),buf=context.createBuffer(1,a.length,22050);buf.getChannelData(0).set(a);bank[id]=buf
  }
@@ -217,10 +244,13 @@ function sfx(key,volume=1){
  const gain=clamp(volume*(soundLevel===1?1.1:1.55))*(activeClips.length ? .83 : 1);
  const prof=getAudioProfile(key);
  if(mini){
- if(voice.paused===false&&voice.currentTime>0&&voice.currentTime<voice.duration-.012)return;
+ touchPoolMru(id);
+ if(voice.paused===false&&voice.currentTime>0&&voice.currentTime<voice.duration-.012){
+  try{if(voice.stop)voice.stop()}catch(_){}
+ }
  voice.volume=gain;
  if('playbackRate' in voice)try{voice.playbackRate=prof.rate}catch(_){}
- if(voice.seek&&voice.currentTime>0)voice.seek(0);
+ if(voice.seek&&voice.currentTime>0)try{voice.seek(0)}catch(_){}
  voice.play()
  }else{
  let src=context.createBufferSource(),flt=context.createBiquadFilter(),g=context.createGain();
@@ -412,8 +442,7 @@ function stopFeedback(){
  pending=[];beatLog=[];activeClips=[];nextRub=-1e5;lastCrack=lastNoise=lastPress=lastMotion=-1e5;
  hapticKick.x=hapticKick.y=hapticKick.scale=hapticKick.ring=0;
  if(mini){
- for(let a of Object.values(bank))try{a.stop();if(a.destroy)a.destroy()}catch(_){}
- bank={}
+ for(let a of Object.values(bank))try{if(a.stop)a.stop()}catch(_){}
  }else{
  for(let a of audioVoices)try{a.stop()}catch(_){}
  audioVoices.clear();
@@ -446,6 +475,7 @@ function fire(strength,now){
  hapticKick.scale=max(hapticKick.scale,clamp(gain*.014,.003,.014));
  hapticKick.ring=max(hapticKick.ring,clamp(gain));
  if(mini){
+  if(isWechatDevtools())return;
   const fail=()=>{if(!failed){failed=true;notify('设备暂不支持短震，保留音效和画面反馈')}};
   try{
    if(!api.vibrateShort)return fail();

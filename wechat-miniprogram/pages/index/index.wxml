@@ -1,6 +1,6 @@
 <view class="root {{state.isDark ? 'dark' : ''}}">
-  <!-- Full-bleed procedural wood / bioluminescent backdrop -->
-  <canvas type="2d" id="wood" class="wood-bg"></canvas>
+  <!-- Offscreen helper canvas for reliable thumbnail export -->
+  <canvas type="2d" id="thumbCv" class="thumb-helper-cv"></canvas>
 
   <!-- Play Stage (kept mounted to preserve Canvas 2D contexts) -->
   <view class="play-layer {{shelfOpen ? 'is-hidden' : ''}}">
@@ -48,7 +48,6 @@
         catchtouchend="onTouchEnd"
         catchtouchcancel="onTouchCancel"
       ></canvas>
-      <canvas type="2d" id="touch" class="board-cv touch-layer"></canvas>
     </view>
 
     <!-- Hint + Waveform Bar -->
@@ -306,11 +305,11 @@
         <view class="studio-x" bindtap="closeStudio">×</view>
       </view>
 
-      <scroll-view scroll-y="true" class="studio-scroll" show-scrollbar="false">
-        <view class="studio-preview-wrap {{studio.dark ? 'is-dark' : ''}}">
-          <canvas type="2d" id="diyPreview" class="studio-preview-cv"></canvas>
-        </view>
+      <view class="studio-preview-wrap {{studio.dark ? 'is-dark' : ''}}">
+        <canvas type="2d" id="diyPreview" class="studio-preview-cv"></canvas>
+      </view>
 
+      <scroll-view scroll-y="true" class="studio-scroll" show-scrollbar="false">
         <view class="studio-name-row">
           <text class="sec-head inline">起个名字</text>
           <input

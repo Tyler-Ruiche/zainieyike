@@ -171,6 +171,8 @@ Page({
     this._savedCustom = [];
     this._studioShellImg = null;
     this._studioInnerImg = null;
+    this._lastMoveTs = 0;
+    this._lastSnapSig = '';
     this._computeLayout(false);
   },
 
@@ -258,56 +260,47 @@ Page({
 
   _initCanvases() {
     const q = wx.createSelectorQuery().in(this);
-    q.select('#wood').fields({ node: true, size: true });
     q.select('#surface').fields({ node: true, size: true });
-    q.select('#touch').fields({ node: true, size: true });
     q.select('#beat').fields({ node: true, size: true });
+    q.select('#thumbCv').fields({ node: true, size: true });
     q.exec((res) => {
-      if (!res || !res[1] || !res[1].node) {
+      if (!res || !res[0] || !res[0].node) {
         this._showToast('画布初始化失败，请重试');
         return;
       }
-      const woodRes = res[0];
-      const surfRes = res[1];
-      const touchRes = res[2];
-      const beatRes = res[3];
+      const surfRes = res[0];
+      const beatRes = res[1];
+      const thumbRes = res[2];
       const win = this._win || (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync());
       const dpr = Math.min(2, win.pixelRatio || 2);
 
-      this._woodCanvas = woodRes && woodRes.node ? woodRes.node : null;
       this._surfaceCanvas = surfRes.node;
-      this._touchCanvas = touchRes && touchRes.node ? touchRes.node : null;
       this._beatCanvas = beatRes && beatRes.node ? beatRes.node : null;
+      this._thumbCanvas = thumbRes && thumbRes.node ? thumbRes.node : null;
 
-      if (this._woodCanvas) {
-        const wk = Math.min(1.5, win.pixelRatio || 1);
-        this._woodCanvas.width = Math.max(1, Math.round((woodRes.width || win.windowWidth) * wk));
-        this._woodCanvas.height = Math.max(1, Math.round((woodRes.height || win.windowHeight) * wk));
-      }
-      this._surfaceCanvas.width = S * 2;
-      this._surfaceCanvas.height = S * 2;
-      if (this._touchCanvas) {
-        this._touchCanvas.width = S * 2;
-        this._touchCanvas.height = S * 2;
-      }
+      this._surfaceCanvas.width = S;
+      this._surfaceCanvas.height = S;
       if (this._beatCanvas) {
-        this._beatCanvas.width = 412;
-        this._beatCanvas.height = 56;
+        this._beatCanvas.width = 206;
+        this._beatCanvas.height = 28;
+      }
+      if (this._thumbCanvas) {
+        this._thumbCanvas.width = 128;
+        this._thumbCanvas.height = 128;
       }
 
       const engine = createSquishyEngine({
         api: wx,
         screenCanvas: this._surfaceCanvas,
-        touchCanvas: this._touchCanvas,
         beatCanvas: this._beatCanvas,
-        woodCanvas: this._woodCanvas,
+        thumbCanvas: this._thumbCanvas,
         windowWidth: win.windowWidth,
         windowHeight: win.windowHeight,
         dpr,
         onState: (snap) => this._applySnapshot(snap),
         onHint: (msg) => this.setData({ hint: msg || '' }),
         onToast: (msg) => this._showToast(msg),
-        isPlaying: () => this._playing && !this.data.shelfOpen
+        isPlaying: () => this._playing && !this.data.shelfOpen && !this.data.settingsOpen && !this.data.studioOpen
       });
       this._engine = engine;
 
@@ -344,17 +337,30 @@ Page({
 
   _applySnapshot(snap) {
     if (!snap) return;
+    const diy = snap.diyState || {};
+    const fillHex = (diy.fillHex || '').toLowerCase();
+    const viscosity = diy.viscosity === 0 || diy.viscosity === 2 ? diy.viscosity : 1;
+    const thread = diy.thread || 'none';
+    const bubbles = diy.bubbles || 0;
+    const hint = snap.hint !== undefined ? snap.hint : this.data.hint;
+    const sig = [
+      snap.index, snap.name, snap.tag, snap.badge, snap.countText,
+      snap.isDark ? 1 : 0, snap.bagged ? 1 : 0, snap.unbaggableHighlight ? 1 : 0,
+      hint, snap.level, snap.soundLevel, snap.activeTopping || '',
+      snap.triedCount, snap.totalCount, fillHex, viscosity, thread, bubbles
+    ].join('|');
+    if (sig === this._lastSnapSig) return;
+    this._lastSnapSig = sig;
     const name = snap.name || '';
     const titleClass = name.length >= 7 ? 'xlong' : name.length === 6 ? 'long' : '';
-    const diy = snap.diyState || {};
     this.setData({
       state: snap,
       titleClass,
-      hint: snap.hint !== undefined ? snap.hint : this.data.hint,
-      diyFill: (diy.fillHex || '').toLowerCase(),
-      diyViscosity: diy.viscosity === 0 || diy.viscosity === 2 ? diy.viscosity : 1,
-      diyThread: diy.thread || 'none',
-      diyBubbles: diy.bubbles || 0
+      hint,
+      diyFill: fillHex,
+      diyViscosity: viscosity,
+      diyThread: thread,
+      diyBubbles: bubbles
     });
     if (snap.isDark !== this._lastDark) {
       this._lastDark = snap.isDark;
@@ -372,9 +378,12 @@ Page({
   },
 
   _mapTouch(t) {
-    const r = this._boardRect || { left: 0, top: this.data.boardTop, width: this.data.boardSize, height: this.data.boardSize };
-    const lx = typeof t.x === 'number' ? t.x : (t.clientX - r.left);
-    const ly = typeof t.y === 'number' ? t.y : (t.clientY - r.top);
+    const winW = (this._win && this._win.windowWidth) || 375;
+    const fallbackLeft = Math.max(0, (winW - this.data.boardSize) * 0.5);
+    const r = this._boardRect || { left: fallbackLeft, top: this.data.boardTop, width: this.data.boardSize, height: this.data.boardSize };
+    const hasLocal = typeof t.x === 'number' && (t.x !== 0 || t.y !== 0 || !t.clientX);
+    const lx = hasLocal ? t.x : (t.clientX - r.left);
+    const ly = hasLocal ? t.y : (t.clientY - r.top);
     const force = typeof t.force === 'number' && t.force > 0 ? t.force : 0.5;
     return [
       Math.max(0, Math.min(S, lx * S / r.width)),
@@ -385,6 +394,7 @@ Page({
 
   onTouchStart(e) {
     if (!this._engine) return;
+    this._lastMoveTs = 0;
     const list = e.changedTouches || [];
     if (!list.length) return;
     if (this.data.toppingOpen && this.data.state.activeTopping) {
@@ -407,6 +417,9 @@ Page({
 
   onTouchMove(e) {
     if (!this._engine) return;
+    const now = Date.now();
+    if (now - (this._lastMoveTs || 0) < 16) return;
+    this._lastMoveTs = now;
     const list = e.changedTouches || [];
     if (!list.length) return;
     if (this.data.toppingOpen && this.data.state.activeTopping) {
@@ -435,6 +448,7 @@ Page({
 
   _endTouches(e, cancel) {
     if (!this._engine) return;
+    this._lastMoveTs = 0;
     const list = e.changedTouches || [];
     if (this.data.toppingOpen && this.data.state.activeTopping) {
       this._shakerDown = false;
@@ -682,23 +696,18 @@ Page({
 
     const step = () => {
       if (token !== this._thumbToken || !this.data.shelfOpen || !this._engine) return;
-      const batch = pending.splice(0, 2);
-      const patch = {};
-      for (let i = 0; i < batch.length; i++) {
-        const id = batch[i];
-        try {
-          const url = this._engine.getThumbnailDataUrl(id);
-          if (url) {
-            this._thumbCache[id] = url;
-            patch['thumbMap.' + id] = url;
-          }
-        } catch (_) {}
-      }
-      if (Object.keys(patch).length) this.setData(patch);
-      if (pending.length) this._thumbTimer = setTimeout(step, 18);
+      const id = pending.shift();
+      try {
+        const url = this._engine.getThumbnailDataUrl(id);
+        if (url) {
+          this._thumbCache[id] = url;
+          this.setData({ ['thumbMap.' + id]: url });
+        }
+      } catch (_) {}
+      if (pending.length) this._thumbTimer = setTimeout(step, 20);
       else this._thumbTimer = null;
     };
-    this._thumbTimer = setTimeout(step, 16);
+    this._thumbTimer = setTimeout(step, 20);
   },
 
   onPickItem(e) {
@@ -729,6 +738,7 @@ Page({
   /* Clean 调馅 Modal */
   openSettings() {
     if (!this._engine) return;
+    this._engine.cancelAll();
     this.setData({
       settingsOpen: true,
       hapticText: this._engine.getHapticStatus ? this._engine.getHapticStatus() : this.data.hapticText
@@ -737,6 +747,7 @@ Page({
 
   closeSettings() {
     this.setData({ settingsOpen: false });
+    if (this._engine) this._engine.onShow();
   },
 
   onSelectFill(e) {
@@ -812,6 +823,7 @@ Page({
   closeStudio() {
     this._studioPreviewCanvas = null;
     this.setData({ studioOpen: false });
+    if (this._engine) this._engine.onShow();
   },
 
   _initStudioPreview() {

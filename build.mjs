@@ -58,10 +58,70 @@ function createSquishyEngine(opts){
  let touchCanvas = opts.touchCanvas || null;
  let beatCanvas = opts.beatCanvas || null;
  let woodCanvas = opts.woodCanvas || null;
- let destroyed = false, deskDark = null, woodDrawn = false, lastTriedSize = -1;
+ let thumbCanvas = opts.thumbCanvas || null;
+ let destroyed = false, deskDark = null, woodDrawn = false, lastTriedSize = -1, lastBeatDraw = 0;
  let woodCache = null, darkWoodCache = null, woodCacheW = 0, woodCacheH = 0;
  let touchWasDrawn = true, beatWasDrawn = true;
- const thumbCache = new Map();
+ const thumbCache = new Map(), dirtyThumbIds = new Set();
+ const _crcTbl = new Uint32Array(256);
+ for(let n = 0; n < 256; n++){let c = n;for(let k = 0; k < 8; k++)c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);_crcTbl[n] = c >>> 0}
+ function _crc32(buf){let c = 0xffffffff;for(let i = 0; i < buf.length; i++)c = _crcTbl[(c ^ buf[i]) & 255] ^ (c >>> 8);return (c ^ 0xffffffff) >>> 0}
+ function _adler32(buf){let a = 1, b = 0;for(let i = 0; i < buf.length; i++){a = (a + buf[i]) % 65521;b = (b + a) % 65521}return ((b << 16) | a) >>> 0}
+ function _u32(arr, off, v){arr[off]=(v>>>24)&255;arr[off+1]=(v>>>16)&255;arr[off+2]=(v>>>8)&255;arr[off+3]=v&255}
+ function _pngChunk(type, data){
+  const out = new Uint8Array(12 + data.length);
+  _u32(out, 0, data.length);
+  for(let i = 0; i < 4; i++)out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  _u32(out, 8 + data.length, _crc32(out.subarray(4, 8 + data.length)));
+  return out
+ }
+ function _rgbaToPngBytes(rgba, w, h){
+  const rowLen = 1 + w * 4, raw = new Uint8Array(rowLen * h);
+  for(let y = 0; y < h; y++){raw[y * rowLen] = 0;raw.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * rowLen + 1)}
+  const maxBlk = 65535, numBlk = Math.ceil(raw.length / maxBlk);
+  const zLen = 2 + raw.length + numBlk * 5 + 4, z = new Uint8Array(zLen);
+  z[0] = 0x78;z[1] = 0x01;let zp = 2;
+  for(let off = 0; off < raw.length; off += maxBlk){
+   const len = Math.min(maxBlk, raw.length - off), last = off + len >= raw.length ? 1 : 0;
+   z[zp++] = last;z[zp++] = len & 255;z[zp++] = (len >>> 8) & 255;
+   const nlen = (~len) & 0xffff;z[zp++] = nlen & 255;z[zp++] = (nlen >>> 8) & 255;
+   z.set(raw.subarray(off, off + len), zp);zp += len
+  }
+  _u32(z, zp, _adler32(raw));
+  const ihdr = new Uint8Array(13);_u32(ihdr, 0, w);_u32(ihdr, 4, h);ihdr[8]=8;ihdr[9]=6;
+  const sig = new Uint8Array([137,80,78,71,13,10,26,10]);
+  const c1 = _pngChunk('IHDR', ihdr), c2 = _pngChunk('IDAT', z), c3 = _pngChunk('IEND', new Uint8Array(0));
+  const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
+  let p = 0;for(const part of [sig, c1, c2, c3]){png.set(part, p);p += part.length}
+  return png
+ }
+ const _b64chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+ function _bytesToB64(bytes){
+  let out = '';
+  for(let i = 0; i < bytes.length; i += 3){
+   const b0 = bytes[i], b1 = i + 1 < bytes.length ? bytes[i + 1] : 0, b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+   const n = (b0 << 16) | (b1 << 8) | b2;
+   out += _b64chars[(n >>> 18) & 63] + _b64chars[(n >>> 12) & 63]
+    + (i + 1 < bytes.length ? _b64chars[(n >>> 6) & 63] : '=')
+    + (i + 2 < bytes.length ? _b64chars[n & 63] : '=')
+  }
+  return out
+ }
+ function _b64ToArrayBuffer(b64){
+  if(api && typeof api.base64ToArrayBuffer === 'function'){try{return api.base64ToArrayBuffer(b64)}catch(_){}}
+  const clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  const len = clean.length * 3 / 4 - (clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0);
+  const out = new Uint8Array(len);let p = 0;
+  for(let i = 0; i < clean.length; i += 4){
+   const c0 = _b64chars.indexOf(clean[i]), c1 = _b64chars.indexOf(clean[i+1]);
+   const c2 = _b64chars.indexOf(clean[i+2]), c3 = _b64chars.indexOf(clean[i+3]);
+   out[p++] = (c0 << 2) | (c1 >>> 4);
+   if(c2 >= 0 && p < len)out[p++] = ((c1 & 15) << 4) | (c2 >>> 2);
+   if(c3 >= 0 && p < len)out[p++] = ((c2 & 3) << 6) | c3
+  }
+  return out.buffer
+ }
  function makeCanvas(w, h){
   const cw = Math.max(1, Math.round(w || 432));
   const ch = Math.max(1, Math.round(h || 432));
@@ -144,11 +204,11 @@ function createSquishyEngine(opts){
    const list = s ? s.ids() : [index];
    const pos = Math.max(1, list.indexOf(index) + 1);
    badge = s ? s.label : '新品';
-   countText = '再捏一颗 · ' + badge + ' ' + String(pos).padStart(2, '0') + ' / ' + list.length
+   countText = String(pos).padStart(2, '0') + ' / ' + list.length
   }else if(index >= 24){
    const pos = Math.max(1, w2.indexOf(index) + 1);
    badge = '第二弹';
-   countText = '再捏一颗 · 第二弹 ' + String(pos).padStart(2, '0') + ' / ' + w2.length
+   countText = String(pos).padStart(2, '0') + ' / ' + w2.length
   }else{
    countText = String(index + 1).padStart(2, '0') + ' / ' + Math.min(24, items.length)
   }
@@ -177,7 +237,6 @@ function createSquishyEngine(opts){
    activeTopping: typeof activeTopping !== 'undefined' ? activeTopping : null,
    triedCount: tried.size,
    totalCount: items.length,
-   triedIds: [...tried],
    dualSupported: true
   }
  }
@@ -223,19 +282,19 @@ function createSquishyEngine(opts){
      bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
      beat(bctx, 103, 14, tNow);
      bctx.restore();
-     beatWasDrawn = false
+     beatWasDrawn = false;lastBeatDraw = tNow
     }
-   }else{
+   }else if(beatWasDrawn === false || tNow - lastBeatDraw >= 80){
     bctx.save();bctx.setTransform(bx, 0, 0, by, 0, 0);bctx.clearRect(0, 0, 206, 28);
     beat(bctx, 103, 14, tNow);
     bctx.restore();
-    beatWasDrawn = true
+    beatWasDrawn = true;lastBeatDraw = tNow
    }
   }
   if(tried.size !== lastTriedSize)emitState()
  }
  function refresh(){
-  beatWasDrawn = true;touchWasDrawn = true;
+  beatWasDrawn = true;touchWasDrawn = true;lastBeatDraw = 0;
   syncWood(false);
   redraw(Date.now());
   wake();
@@ -258,6 +317,7 @@ function createSquishyEngine(opts){
  }
 `;
 const mpFooter=`
+ D = 1;
  return {
   start(id){
    let target = id;
@@ -331,15 +391,50 @@ const mpFooter=`
   getThumbnailDataUrl(id){
    if(thumbCache.has(id))return thumbCache.get(id);
    if(id < 0 || id >= items.length)return '';
+   const canFs = !!(api && typeof api.getFileSystemManager === 'function' && api.env && api.env.USER_DATA_PATH);
+   const fs = canFs ? api.getFileSystemManager() : null;
+   const basePath = canFs ? (api.env.USER_DATA_PATH + '/sq_th_v4_' + id) : '';
+   const isDirty = dirtyThumbIds.has(id);
+   if(fs && !isDirty){
+    for(const ext of ['.jpg', '.png']){
+     const fp = basePath + ext;
+     try{fs.accessSync(fp);thumbCache.set(id, fp);return fp}catch(_){}
+    }
+   }
    try{
     const th = thumbnail(id);
-    const sz = 168;
-    const out = makeCanvas(sz, sz);out.width = sz;out.height = sz;
+    const sz = 128;
+    const useHelper = !!(thumbCanvas && typeof thumbCanvas.getContext === 'function');
+    const out = useHelper ? thumbCanvas : makeCanvas(sz, sz);
+    out.width = sz;out.height = sz;
     const oc = out.getContext('2d');
-    oc.drawImage(th.el, 0, 0, sz, sz);
-    const url = typeof out.toDataURL === 'function' ? out.toDataURL('image/png') : '';
-    if(th.el && th.el.dispose)th.el.dispose();
-    if(out.dispose)out.dispose();
+    oc.save();oc.setTransform(1, 0, 0, 1, 0, 0);oc.clearRect(0, 0, sz, sz);
+    oc.drawImage(th, 0, 0, sz, sz);oc.restore();
+    let url = '', ext = '.png', rawBytes = null;
+    if(typeof out.toDataURL === 'function'){
+     try{url = out.toDataURL('image/jpeg', 0.78);if(url && url.startsWith('data:image/jpeg'))ext = '.jpg';else url = ''}catch(_){url = ''}
+     if(!url){
+      try{url = out.toDataURL('image/png');if(url && url.startsWith('data:image/png'))ext = '.png';else url = ''}catch(_){url = ''}
+     }
+    }
+    if(!url){
+     const im = oc.getImageData(0, 0, sz, sz);
+     rawBytes = _rgbaToPngBytes(im.data, sz, sz);
+     ext = '.png';
+     url = 'data:image/png;base64,' + _bytesToB64(rawBytes)
+    }
+    if(th && th.dispose)th.dispose();
+    if(!useHelper && out && out.dispose)out.dispose();
+    dirtyThumbIds.delete(id);
+    if(fs && url){
+     const fp = basePath + ext;
+     try{
+      const ab = rawBytes ? rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength) : _b64ToArrayBuffer(url.slice(url.indexOf(',') + 1));
+      fs.writeFileSync(fp, ab);
+      thumbCache.set(id, fp);
+      return fp
+     }catch(_){}
+    }
     if(url)thumbCache.set(id, url);
     return url
    }catch(_){return ''}
@@ -347,13 +442,13 @@ const mpFooter=`
   registerCustomSlime(cfg){
    if(typeof registerCustomSlime !== 'function')return -1;
    const id = registerCustomSlime(cfg);
-   thumbCache.delete(id);
+   thumbCache.delete(id);dirtyThumbIds.add(id);
    emitState();
    return id
   },
   loadCustomSlimeMedia(id, shellImg, innerImg){
    if(typeof loadCustomSlimeMedia === 'function')loadCustomSlimeMedia(id, shellImg, innerImg);
-   thumbCache.delete(id);
+   thumbCache.delete(id);dirtyThumbIds.add(id);
    emitState()
   },
   renderCustomPreview(canvas, cfg){
@@ -365,7 +460,7 @@ const mpFooter=`
    for(const entry of list){
     if(!entry || typeof entry !== 'object')continue;
     const id = registerCustomSlime(entry);
-    thumbCache.delete(id);
+    thumbCache.delete(id);dirtyThumbIds.add(id);
     out.push({ ...entry, id })
    }
    emitState();
@@ -391,12 +486,13 @@ const mpFooter=`
    if(refs.touchCanvas !== undefined)touchCanvas = refs.touchCanvas;
    if(refs.beatCanvas !== undefined)beatCanvas = refs.beatCanvas;
    if(refs.woodCanvas !== undefined)woodCanvas = refs.woodCanvas;
-   touchWasDrawn = true;beatWasDrawn = true;
+   if(refs.thumbCanvas !== undefined)thumbCanvas = refs.thumbCanvas;
+   touchWasDrawn = true;beatWasDrawn = true;lastBeatDraw = 0;
    syncWood(true);redraw(Date.now())
   },
   onHide(){cancelAll();stopFeedback()},
   onShow(){syncWood(false);redraw(Date.now());wake()},
-  destroy(){destroyed = true;cancelAll();stopFeedback();disposeWoodCaches();thumbCache.clear()},
+  destroy(){destroyed = true;cancelAll();stopFeedback();if(typeof destroyAudioPool === 'function')destroyAudioPool();disposeWoodCaches();thumbCache.clear()},
   getSnapshot,
   inspect(){
    return {

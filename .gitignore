@@ -2,3 +2,4 @@ node_modules/
 预览/
 .DS_Store
 *.log
+wechat-miniprogram/project.private.config.json
