@@ -78,9 +78,10 @@ function redraw(now){
  let badge=getBadgeLabel(index);
  let sids=index>=42&&typeof getSeriesForItem==='function'&&getSeriesForItem(index)?getSeriesForItem(index).ids():w2;
  let pos=sids.indexOf(index);
- textAt('再捏一颗',165,hy-19,14.5,dark?'#d6f6fc':green,true);
- local(ui,229,hy-20,-.069,()=>{rect(ui,-26,-9,52,18,3,'#a33d27','#ffcf9b');textAt(badge,0,0,10.5,'#fffae0',true)});
- textAt(String(pos>=0?pos+1:1).padStart(2,'0')+' / '+sids.length,288,hy-19,12.5,dark?'#9adce8':'#735038',true)
+ let bw=max(52,badge.length*11.5+10),bf=badge.length>=5?9.5:10.5;
+ textAt('再捏一颗',162-max(0,(bw-52)*.45),hy-19,14.5,dark?'#d6f6fc':green,true);
+ local(ui,229,hy-20,-.069,()=>{rect(ui,-bw*.5,-9,bw,18,3,'#a33d27','#ffcf9b');textAt(badge,0,0,bf,'#fffae0',true)});
+ textAt(String(pos>=0?pos+1:1).padStart(2,'0')+' / '+sids.length,290+max(0,(bw-52)*.45),hy-19,12.5,dark?'#9adce8':'#735038',true)
  }
  let title=items[index][0],tsize=title.length>=7?23:title.length>=6?26:index<24?29:31;
  textAt(title,216,hy+13,tsize,dark?'#e9fbff':ink,true);
@@ -129,7 +130,8 @@ function albumPage(){
  textAt('捏捏图鉴',216,top+41,28,dark?'#e9fbff':ink,true);
  let done=ids.filter(i=>tried.has(i)).length;
  let totalDone=[...tried].filter(i=>i>=0&&i<items.length).length;
- textAt((tab===4?done+' / '+ids.length:totalDone+' / '+items.length),360,top+41,14,dark?'#8beaf5':'#a33e26');
+ let scoreText=(tab===4?done+' / '+ids.length:totalDone+' / '+items.length);
+ textAt(scoreText,358,top+41,scoreText.length>=9?12.5:14,dark?'#8beaf5':'#a33e26');
  let count=tabList.length,step=count>5?64:76,x0=216-(count-1)*step*.5;
  for(let i=0;i<count;i++){
  let x=x0+i*step;

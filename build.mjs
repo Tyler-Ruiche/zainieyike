@@ -10,7 +10,7 @@ for(const name of readdirSync('audio').filter(f=>f.endsWith('.wav')).sort()){
  recordings[id]=data.subarray(44).toString('base64');
  durations[id]=Math.ceil((data.length-44)*1000/44100)
 }
-const extraKeys=['catalogExtra1.js','catalogExtra2.js','catalogExtra3.js'].flatMap(f=>
+const extraKeys=['catalogExtra1.js','catalogExtra2.js','catalogExtra3.js','catalogExtra4.js','catalogExtra5.js','catalogExtra6.js','extraArtLib.js'].flatMap(f=>
  Array.from(read(f).matchAll(/(?:hit|rub)\s*:\s*['"](\w+)['"]/g),m=>m[1])
 );
 for(const key of new Set(['down','up',...Array.from(read('materials.js').matchAll(/\['\w+','(\w+)','(\w+)',\d+,/g),m=>m.slice(1)).flat(),...extraKeys])){
@@ -20,7 +20,7 @@ function assemble(names){
  return 'const soundLength='+JSON.stringify(durations)+';\n'+names.map(f=>read(f+'.js')).join('\n')
   .replace('/* recordings */ {}',()=>JSON.stringify(recordings))
 }
-const shared=['art','diyMedia','food','materials','extraArtLib','catalogExtra1','catalogExtra2','catalogExtra3','liquid','toppings'];
+const shared=['art','diyMedia','food','materials','extraArtLib','catalogExtra1','catalogExtra2','catalogExtra3','catalogExtra4','catalogExtra5','catalogExtra6','liquid','toppings'];
 const web=assemble(['browser',...shared,'samples','feedback','physics','analytics','game']);
 const html=read('page.html').replace('/* styles */',()=>read('ui.css')).replace('/* game */',()=>"'use strict';\n"+web);
 mkdirSync('GitHub Pages',{recursive:true});
@@ -36,7 +36,7 @@ for(let dir of ['wechat','douyin']){
  writeFileSync(dir+'/game.json',JSON.stringify({deviceOrientation:'portrait'},null,2));
  if(!existsSync(dir+'/project.config.json'))writeFileSync(dir+'/project.config.json',JSON.stringify({appid:'',projectname:'捏捏乐',compileType:'game',setting:{es6:true,minified:true,urlCheck:true}},null,2))
 }
-// Build standalone WeChat Mini Program (微信小程序) engine + 56 WAVs.
+// Build standalone WeChat Mini Program (微信小程序) engine + WAV bank.
 const mpDir='wechat-miniprogram';
 mkdirSync(mpDir+'/engine',{recursive:true});
 mkdirSync(mpDir+'/sound',{recursive:true});
@@ -247,19 +247,12 @@ const mpFooter=`
    return chooseItem(index)
   },
   cycleSeries(){
-   const starters = [32, 42, 56, 70, 84, 98, 112, 0].filter(n => n < items.length);
-   if(!starters.length)return chooseItem(0);
-   let cur = starters.findIndex(st => index === st);
-   if(cur < 0){
-    if(index >= 24 && index < 42)cur = 0;
-    else if(index >= 42){
-     const sorted = starters.filter(n => n >= 42);
-     let match = sorted[0];
-     for(const st of sorted)if(index >= st)match = st;
-     cur = starters.indexOf(match)
-    }else cur = starters.length - 1
-   }
-   return chooseItem(starters[(cur + 1) % starters.length])
+   if(typeof CATALOG_SERIES === 'undefined')return chooseItem(0);
+   const activeSeries = CATALOG_SERIES.filter(s => s.key !== 'all' && s.ids().length > 0);
+   if(!activeSeries.length)return chooseItem(0);
+   const cur = activeSeries.findIndex(s => s.ids().includes(index));
+   const nextSeries = activeSeries[(cur + 1) % activeSeries.length];
+   return chooseItem(nextSeries.ids()[0])
   },
   press,
   move,
@@ -394,5 +387,5 @@ const mpCore=mpHeader+'\n'+mpBody+'\n'+mpFooter;
 writeFileSync(mpDir+'/engine/core.js',mpCore);
 const mpCoreBytes=Buffer.byteLength(mpCore,'utf8');
 const mpTotalKB=((mpWavBytes+mpCoreBytes)/1024).toFixed(1);
-console.log(`wechat-miniprogram: engine/core.js=${mpCoreBytes}B, 56 WAVs=${mpWavBytes}B, total=${mpTotalKB}KB (< 2048KB limit)`);
+console.log(`wechat-miniprogram: engine/core.js=${mpCoreBytes}B, ${files.size} WAVs=${mpWavBytes}B, total=${mpTotalKB}KB (< 2048KB limit)`);
 if(mpWavBytes+mpCoreBytes>=2048*1024)console.warn('WARNING: wechat-miniprogram bundle exceeds 2048KB limit!');

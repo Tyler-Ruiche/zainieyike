@@ -131,11 +131,12 @@ function drawSurface(step){
  let size=p.r*(.56+.44*clamp(p.age/135)),rx=size*.68*dome;
  let ry=rx*(index===0?.79:(mode==='chicken'||mode==='tanghulu'||mode==='melon'||mode==='ramune'||mode==='cornrib'||mode==='taro'||mode==='jelly')?.95:.91);
  let cx=p.x*.5,cy=p.y*.5,fromX=max(1,floor(cx-rx)),toX=min(N-2,Math.ceil(cx+rx)),fromY=max(1,floor(cy-ry)),toY=min(N-2,Math.ceil(cy+ry));
+ let wave=1+.048*sin(p.age*.0065+p.m*6.283)*(abs(p.vx)+abs(p.vy)>.12?1:.35);
  for(let j=fromY;j<=toY;j++){
  let w=1-((j-cy)/ry)**2;
  for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
- let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.082;if(v<=0)continue;
- let h=v*v*.82;depth[k]+=h;mixing[k]+=h*p.m;
+ let v=w-((i-cx)/rx)**2+foam[k]*.33+gloss[k]*.088;if(v<=0)continue;
+ let h=v*v*.82*wave;depth[k]+=h;mixing[k]+=h*p.m;
  mixR[k]+=h*p.cr;mixG[k]+=h*p.cg;mixB[k]+=h*p.cb
  }}
  }

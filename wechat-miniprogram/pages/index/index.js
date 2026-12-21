@@ -117,7 +117,7 @@ Page({
     seriesTabs: [],
     activeSeriesKey: 'all',
     searchQuery: '',
-    searchPlaceholder: '搜126款名称或标签（夜光/草莓）',
+    searchPlaceholder: '搜200款名称或标签（夜光/雪糕）',
     shelfScore: '',
     filteredCount: 0,
     visibleCards: [],
@@ -213,7 +213,7 @@ Page({
   },
 
   onShareTimeline() {
-    const total = this._engine ? this._engine.getItemsMeta().length : 126;
+    const total = this._engine ? this._engine.getItemsMeta().length : 200;
     return {
       title: '再捏一颗 · ' + total + '款电子脆皮捏捏乐'
     };
@@ -327,7 +327,7 @@ Page({
       this.setData({
         toppings,
         hapticText,
-        searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/草莓）'
+        searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/雪糕）'
       });
 
       engine.start(startId);
@@ -588,7 +588,7 @@ Page({
       seriesTabs: tabs,
       activeSeriesKey: activeKey,
       searchQuery: '',
-      searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/草莓）'
+      searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/雪糕）'
     });
     this._renderShelf(activeKey, '');
   },
@@ -942,8 +942,21 @@ Page({
       if (!raw) return;
       const list = JSON.parse(raw);
       if (!Array.isArray(list)) return;
-      this._savedCustom = list;
-      this._engine.restoreCustomSlimes(list);
+      const restored = this._engine.restoreCustomSlimes(list);
+      const nextList = Array.isArray(restored) ? restored : list;
+      let migrated = nextList.length !== list.length;
+      if (!migrated) {
+        for (let i = 0; i < list.length; i++) {
+          if (!nextList[i] || !list[i] || nextList[i].id !== list[i].id) {
+            migrated = true;
+            break;
+          }
+        }
+      }
+      this._savedCustom = nextList;
+      if (migrated) {
+        try { wx.setStorageSync('squeeze.customSlimes', JSON.stringify(nextList)); } catch (_) {}
+      }
     } catch (_) {}
   },
 

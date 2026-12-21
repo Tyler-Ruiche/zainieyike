@@ -73,6 +73,109 @@ function getHapticStatusText(){
 }
 const soundChoices=['关','轻声','标准'];
 let soundLevel=soundOn?(read('volume')==='2'?2:1):0;
+const MATERIAL_PROFILES={
+ shell:{rate:1.00,filterType:'peaking',freq:2800,Q:1.4,gainDb:2.5,accent:'wax'},
+ snap:{rate:1.06,filterType:'highshelf',freq:2400,Q:.7,gainDb:3.0,accent:'crisp'},
+ nut:{rate:.94,filterType:'peaking',freq:1450,Q:1.8,gainDb:2.5,accent:'crisp'},
+ bite:{rate:1.02,filterType:'bandpass',freq:1900,Q:.8,gainDb:0,accent:'crisp'},
+ pop:{rate:1.08,filterType:'peaking',freq:1150,Q:1.6,gainDb:2.0,accent:'slime'},
+ fruit:{rate:.98,filterType:'peaking',freq:2200,Q:1.0,gainDb:1.5,accent:'slime'},
+ puff:{rate:.96,filterType:'lowpass',freq:3200,Q:.7,gainDb:0,accent:'foam'},
+ crust:{rate:.97,filterType:'peaking',freq:2100,Q:1.2,gainDb:2.5,accent:'crisp'},
+ flake:{rate:1.10,filterType:'highshelf',freq:3100,Q:.7,gainDb:2.5,accent:'crisp'},
+ carapace:{rate:.92,filterType:'peaking',freq:2500,Q:1.9,gainDb:3.0,accent:'wax'},
+ ice:{rate:1.12,filterType:'highshelf',freq:3600,Q:.8,gainDb:3.5,accent:'crystal'},
+ peel:{rate:1.03,filterType:'peaking',freq:1700,Q:1.1,gainDb:1.5,accent:'wax'},
+ mochi:{rate:.90,filterType:'lowpass',freq:1950,Q:.9,gainDb:0,accent:'syrup'},
+ milk:{rate:.93,filterType:'lowshelf',freq:420,Q:.7,gainDb:2.0,accent:'jelly'},
+ squish:{rate:.95,filterType:'peaking',freq:980,Q:1.2,gainDb:2.0,accent:'slime'},
+ pearl:{rate:1.14,filterType:'peaking',freq:2400,Q:1.7,gainDb:2.5,accent:'slime'},
+ citrus:{rate:1.04,filterType:'highshelf',freq:2700,Q:.7,gainDb:2.0,accent:'sparkle'},
+ yolk:{rate:.91,filterType:'lowshelf',freq:360,Q:.7,gainDb:2.2,accent:'syrup'},
+ cream:{rate:.92,filterType:'lowpass',freq:2400,Q:.7,gainDb:0,accent:'syrup'},
+ bread:{rate:.95,filterType:'lowpass',freq:2600,Q:.8,gainDb:0,accent:'foam'},
+ crumb:{rate:1.09,filterType:'highshelf',freq:2900,Q:.7,gainDb:2.2,accent:'crisp'},
+ stretch:{rate:.88,filterType:'peaking',freq:760,Q:1.4,gainDb:2.5,accent:'syrup'},
+ juice:{rate:1.02,filterType:'peaking',freq:1850,Q:1.1,gainDb:1.5,accent:'slime'},
+ honey:{rate:.89,filterType:'lowshelf',freq:380,Q:.7,gainDb:2.5,accent:'syrup'},
+ tea:{rate:1.04,filterType:'peaking',freq:1650,Q:1.3,gainDb:1.5,accent:'sparkle'},
+ fizz:{rate:1.16,filterType:'highshelf',freq:3900,Q:.7,gainDb:3.5,accent:'sparkle'},
+ crystal:{rate:1.15,filterType:'highshelf',freq:4200,Q:.9,gainDb:4.0,accent:'crystal'},
+ slime:{rate:.96,filterType:'peaking',freq:1120,Q:1.5,gainDb:2.8,accent:'slime'},
+ foam:{rate:.94,filterType:'lowpass',freq:2800,Q:.6,gainDb:0,accent:'foam'},
+ jelly:{rate:.97,filterType:'peaking',freq:640,Q:1.5,gainDb:2.5,accent:'jelly'},
+ crisp:{rate:1.08,filterType:'peaking',freq:3100,Q:1.3,gainDb:3.2,accent:'crisp'},
+ wax:{rate:1.01,filterType:'peaking',freq:1380,Q:2.0,gainDb:3.0,accent:'wax'},
+ syrup:{rate:.87,filterType:'peaking',freq:720,Q:1.4,gainDb:2.8,accent:'syrup'},
+ sparkle:{rate:1.18,filterType:'highshelf',freq:4500,Q:.8,gainDb:4.0,accent:'sparkle'}
+};
+function getAudioProfile(key){
+ const base=MATERIAL_PROFILES[key]||{rate:1,filterType:'peaking',freq:1800,Q:.9,gainDb:0,accent:''};
+ let mul=1;
+ if(typeof diyState!=='undefined'&&diyState){
+  if(diyState.viscosity===0)mul*=1.05;
+  else if(diyState.viscosity===2)mul*=.92
+ }
+ if(typeof index==='number'&&Number.isFinite(index)){
+  const h=((Math.imul(index+17,2654435761)>>>0)%1000)/1000;
+  mul*=.97+h*.06
+ }
+ const rate=clamp(base.rate*mul,.72,1.38);
+ const freq=Math.round(clamp(base.freq*(.96+.08*(mul-.92)/.2),180,9500));
+ return {...base,rate,freq}
+}
+function synthMaterialAccent(accent,volume=1){
+ if(mini||!soundOn||!accent||!context)return;
+ try{
+  const t=context.currentTime,vol=synthGain(clamp(volume*.26,.08,.34)),det=.94+Math.random()*.12;
+  if(accent==='crystal'){
+   for(let [f,d,a] of [[3480*det,.072,.62],[5210*det,.055,.38]]){
+    let osc=context.createOscillator(),g=context.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol*a,t+.002);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    osc.connect(g);g.connect(context.destination);osc.start(t);osc.stop(t+d+.006)
+   }
+  }else if(accent==='slime'){
+   let osc=context.createOscillator(),g=context.createGain();
+   osc.type='sine';osc.frequency.setValueAtTime(360*det,t);osc.frequency.exponentialRampToValueAtTime(920*det,t+.038);
+   g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol*.72,t+.004);g.gain.exponentialRampToValueAtTime(.001,t+.044);
+   osc.connect(g);g.connect(context.destination);osc.start(t);osc.stop(t+.05)
+  }else if(accent==='crisp'){
+   let n=context.createBufferSource(),bp=context.createBiquadFilter(),g=context.createGain();
+   n.buffer=synthNoise(.026);bp.type='bandpass';bp.frequency.value=3800*det;bp.Q.value=1.9;
+   g.gain.setValueAtTime(vol*.82,t);g.gain.exponentialRampToValueAtTime(.001,t+.024);
+   n.connect(bp);bp.connect(g);g.connect(context.destination);n.start(t);n.stop(t+.028)
+  }else if(accent==='foam'){
+   let n=context.createBufferSource(),bp=context.createBiquadFilter(),g=context.createGain();
+   n.buffer=synthNoise(.062);bp.type='bandpass';bp.frequency.value=1450*det;bp.Q.value=.9;
+   g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol*.56,t+.016);g.gain.exponentialRampToValueAtTime(.001,t+.058);
+   n.connect(bp);bp.connect(g);g.connect(context.destination);n.start(t);n.stop(t+.064)
+  }else if(accent==='jelly'){
+   let osc=context.createOscillator(),lfo=context.createOscillator(),lg=context.createGain(),g=context.createGain();
+   osc.type='sine';osc.frequency.setValueAtTime(165*det,t);
+   lfo.frequency.value=19;lg.gain.value=22;lfo.connect(lg);lg.connect(osc.frequency);
+   g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol*.68,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+.086);
+   osc.connect(g);g.connect(context.destination);osc.start(t);lfo.start(t);osc.stop(t+.092);lfo.stop(t+.092)
+  }else if(accent==='wax'){
+   let osc=context.createOscillator(),g=context.createGain();
+   osc.type='triangle';osc.frequency.setValueAtTime(720*det,t);osc.frequency.exponentialRampToValueAtTime(340,t+.022);
+   g.gain.setValueAtTime(vol*.58,t);g.gain.exponentialRampToValueAtTime(.001,t+.026);
+   osc.connect(g);g.connect(context.destination);osc.start(t);osc.stop(t+.03)
+  }else if(accent==='sparkle'){
+   for(let [off,f,a] of [[0,4120*det,.42],[.018,5860*det,.28]]){
+    let osc=context.createOscillator(),g=context.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(f,t+off);
+    g.gain.setValueAtTime(.001,t+off);g.gain.linearRampToValueAtTime(vol*a,t+off+.003);g.gain.exponentialRampToValueAtTime(.001,t+off+.068);
+    osc.connect(g);g.connect(context.destination);osc.start(t+off);osc.stop(t+off+.074)
+   }
+  }else if(accent==='syrup'){
+   let n=context.createBufferSource(),bp=context.createBiquadFilter(),g=context.createGain();
+   n.buffer=synthNoise(.024);bp.type='bandpass';bp.frequency.value=1180*det;bp.Q.value=3.2;
+   g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol*.62,t+.004);g.gain.exponentialRampToValueAtTime(.001,t+.022);
+   n.connect(bp);bp.connect(g);g.connect(context.destination);n.start(t);n.stop(t+.026)
+  }
+ }catch(_){}
+}
 function setSound(i){
  stopFeedback();
  soundLevel=i;soundOn=i!==0;write('sound',+soundOn);write('volume',i);
@@ -112,15 +215,21 @@ function sfx(key,volume=1){
  const voice=prepare(key,variation);
  if(!voice)return;
  const gain=clamp(volume*(soundLevel===1?1.1:1.55))*(activeClips.length ? .83 : 1);
+ const prof=getAudioProfile(key);
  if(mini){
  if(voice.paused===false&&voice.currentTime>0&&voice.currentTime<voice.duration-.012)return;
  voice.volume=gain;
+ if('playbackRate' in voice)try{voice.playbackRate=prof.rate}catch(_){}
  if(voice.seek&&voice.currentTime>0)voice.seek(0);
  voice.play()
  }else{
- let src=context.createBufferSource(),g=context.createGain();src.buffer=voice;
- g.gain.value=gain;src.connect(g);g.connect(context.destination);
- audioVoices.add(src);src.onended=()=>audioVoices.delete(src);src.start()
+ let src=context.createBufferSource(),flt=context.createBiquadFilter(),g=context.createGain();
+ src.buffer=voice;src.playbackRate.value=prof.rate;
+ flt.type=prof.filterType;flt.frequency.value=prof.freq;flt.Q.value=prof.Q;
+ if(prof.filterType==='peaking'||prof.filterType==='lowshelf'||prof.filterType==='highshelf')flt.gain.value=prof.gainDb;
+ g.gain.value=gain;src.connect(flt);flt.connect(g);g.connect(context.destination);
+ audioVoices.add(src);src.onended=()=>audioVoices.delete(src);src.start();
+ if(prof.accent)synthMaterialAccent(prof.accent,volume)
  }
  previous[key]=variation;
  activeClips.push({id,until:now+soundLength[id]});
@@ -388,7 +497,9 @@ function feedback(event,power=1){
  shell:[1,.51,.23],snap:[.89,.42],nut:[.87,.31],bite:[.68,.49,.21],
  pop:[.91],fruit:[.78,.23],puff:[.57,.24],crust:[.26,.17],flake:[.54,.41,.21],
  carapace:[.99,.72,.31],ice:[.88,.45,.38,.27,.2],peel:[.58,.31,.22],
- mochi:[.23],milk:[.34],squish:[.37,.21],pearl:[.83,.4],citrus:[.59,.3]
+ mochi:[.23],milk:[.34],squish:[.37,.21],pearl:[.83,.4],citrus:[.59,.3],
+ crystal:[.96,.62,.42,.22],slime:[.32,.18],foam:[.22,.14],jelly:[.46,.32,.18],
+ crisp:[.86,.58,.36,.19],wax:[.98,.48],syrup:[.36,.24],sparkle:[.62,.34,.22,.16]
  };
  let notes=patterns[recipe.hit]||[.38];
  if(elapsed<220)notes=[notes[0]*.75];

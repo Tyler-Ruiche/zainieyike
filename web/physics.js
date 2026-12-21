@@ -6,7 +6,7 @@ let diyState={fillHex:'',shellHex:'',shellImg:null,innerImg:null,viscosity:1,thr
 let baseInside=null,stuckShards=[],slimeSpecks=[],lastFuseInject=0;
 const customMedia=new Map();
 let bagOpen=false,bagTearAnim=0,bagTearStart=0,tornFilm=null;
-let bubbles=[],sparkles=[],cameraFlash=0,cameraFlashed=false,cameraFlashPos={x:216,y:216};
+let bubbles=[],sparkles=[],jellyRipples=[],cameraFlash=0,cameraFlashed=false,cameraFlashPos={x:216,y:216};
 let marble=null,lastClink=0,lastBubbleSpawn=0;
 function isBagged(){return !bagOpen}
 function getMeta(i){return (typeof extraMeta!=='undefined'&&extraMeta[i])||null}
@@ -332,18 +332,20 @@ function sampleSlimeVel(x,y){
  d=max(d,depth[gj*N+gi]);
  return {vx,vy,depth:d}
 }
+let bodyReady=false;
 function startGame(id){
- stretchStep=pairDistance=0;stopFeedback();fingers.clear();parts=[];ghosts=[];bubbles=[];sparkles=[];cameraFlash=0;cameraFlashed=false;bagTearAnim=0;bagTearStart=0;lastClink=lastBubbleSpawn=lastFuseInject=0;
+ stretchStep=pairDistance=0;stopFeedback();fingers.clear();parts=[];ghosts=[];bubbles=[];sparkles=[];cameraFlash=0;cameraFlashed=false;bagTearAnim=0;bagTearStart=0;lastClink=lastBubbleSpawn=lastFuseInject=0;bodyReady=false;
  if(tornFilm&&tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();tornFilm=null;
  let disposed=new Set();
  for(let s of stuckShards)if(s.img&&s.img.dispose&&!disposed.has(s.img)){disposed.add(s.img);s.img.dispose()}
- stuckShards=[];slimeSpecks=[];
+ stuckShards=[];slimeSpecks=[];jellyRipples=[];
  if(typeof clearToppings==='function')clearToppings();
  broken=opened=started=lastEmit=lastYield=snowTime=0;shake=dxBag=dyBag=angle=0;
  if(scene)for(let a of [scene.food,scene.baseFood,scene.back,scene.film])if(a&&a.el&&a.el.dispose)a.el.dispose();
  index=id;recipe=recipes[id];mode=recipe.mode;hard=hardModes.has(mode);
  let meta=getMeta(id);
- if(id<126){
+ const bc=typeof BUILTIN_COUNT==='number'?BUILTIN_COUNT:200;
+ if(id<bc){
   diyState.shellImg=null;diyState.innerImg=null;diyState.shellHex=''
  }else if(meta&&meta.series==='diy'){
   let cm=customMedia.get(id);
@@ -620,6 +622,7 @@ function interact(p,x,y,now,first){
  }
  if(l&&drops.length<138)releasePocket(x,y,l,rad,dir,spread,now,delay);
  if(hasSparkle(index)&&mode!=='camera'&&mode!=='jelly')spawnSparkles(x,y,first?9:5,42,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
+ if(recipe&&recipe.hit==='crystal')spawnSparkles(x,y,first?8:4,36,['#f4feff','#b8f5ff','#7de8ff','#e3d7ff']);
  if(first||discrete||now-lastYield>154){
  feedback('crack',first||discrete?1:.6);lastYield=now;
  shake=hard?1.85:mode==='palm'?.96:.39
@@ -635,6 +638,8 @@ function press(id,x,y,pressure=.5){
  if(marble){spawnBubbles(x,y,10,28,1.05);activeUntil=max(activeUntil,now+2800)}
  else if(isBagged()&&diyState.bubbles>0){spawnBubbles(x,y,diyState.bubbles>=2?9:4,24,diyState.bubbles>=2?1.08:.78);activeUntil=max(activeUntil,now+2200)}
  if(hasSparkle(index))spawnSparkles(x,y,4,26,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
+ if(recipe&&recipe.hit==='crystal')spawnSparkles(x,y,4,22,['#f4feff','#b8f5ff','#7de8ff','#e3d7ff']);
+ if(recipe&&recipe.hit==='jelly'){if(jellyRipples.length>=6)jellyRipples.shift();jellyRipples.push({x,y,age:0,life:520,r0:16,r1:68})}
  lastAction=now;wake()
 }
 function move(id,x,y,pressure=.5){
@@ -652,6 +657,7 @@ function lift(id,cancel=false){
  indent(p.x,p.y,recipe.radius*1.47,0,0,.65)
  }
  ghosts.push({...p,release:now});feedback('release');
+ if(recipe&&recipe.hit==='jelly'){if(jellyRipples.length>=6)jellyRipples.shift();jellyRipples.push({x:p.x,y:p.y,age:0,life:560,r0:12,r1:76})}
  if(typeof touchHapticPulse==='function')touchHapticPulse(.18)
  }
  fingers.delete(id);lastAction=now;wake()
@@ -872,6 +878,8 @@ function update(now,dt){
   sp.age+=dt;sp.x+=sp.vx*h;sp.y+=sp.vy*h;sp.vx*=.92**h;sp.vy=sp.vy*.92**h+.02*h;sp.rot+=sp.vrot*h
  }
  sparkles=sparkles.filter(sp=>sp.age<sp.life);
+ for(let jr of jellyRipples)jr.age+=dt;
+ jellyRipples=jellyRipples.filter(jr=>jr.age<jr.life);
  if(cameraFlash>0)cameraFlash=max(0,cameraFlash-dt/380);
  if(bagTearAnim>0){
   bagTearAnim=max(0,1-(now-bagTearStart)/450);
@@ -1020,12 +1028,13 @@ function rebuild(now){
     ax=(depth[k00+1]-depth[k00-1])*f+.065*gl;
     ay=(depth[k00+N]-depth[k00-N])*f+.092*gl;
     let luma=clamp((.85+.38*ax+.44*ay)/sqrt(1+ax*ax+ay*ay));
-    let l2=luma*luma,l4=l2*l2,l8=l4*l4,l16=l8*l8,l32=l16*l16;
+    let l2=luma*luma,l4=l2*l2,l8=l4*l4,l16=l8*l8,l32=l16*l16,l64=l32*l32;
     let edgeFade=clamp((edgeFlow-.12)/.44,0,1);
     let meniscus=clamp(1-abs(z-.22)*4.4)*.14*edgeFade;
-    let shine=clamp((l32*.82+l4*.12+meniscus+.08*max(0,1-z)+.02)*wetBoost);
     let marble=mixV/max(.01,z);
-    let val=.62+.4*luma+.15*marble+fm*.66+.085*gl;
+    let pinpoint=l64*(.22+.12*marble+.08*gl);
+    let shine=clamp((l32*.76+pinpoint+l4*.12+meniscus+.08*max(0,1-z)+.02)*wetBoost);
+    let val=.62+.4*luma+.16*marble+fm*.66+.09*gl;
     if(index===25)shine=.34+gl*.25;
     if(index===31||index===28||index===24)shine+=.16*marble;
     if(mode==='chicken'||mode==='tanghulu'||mode==='cornrib')shine+=.16;
@@ -1108,7 +1117,8 @@ function rebuild(now){
    output[o+3]=max(aSum,255*blend)
   }
  }
- body.c.putImageData(rgba,0,0)
+ body.c.putImageData(rgba,0,0);
+ bodyReady=true
 }
 // The seam presses into the filling. Contact draws a temporary, curved ridge
 // with highlights on the loaded side and an inset shadow below it.
@@ -1203,15 +1213,17 @@ function drawStuckShards(c){
    if(scSz!==1)c.scale(scSz,scSz);
    let ox=-s.w*.5-s.ox,oy=-s.h*.5-s.oy;
    let lift=(1-s.sink)*1.8;
+   c.globalAlpha=.14*al;
+   oval(c,1.9,2.8+lift,s.w*.46,s.h*.37,'#211006');
    c.globalAlpha=.24*al;
-   oval(c,1.4,1.9+lift,s.w*.4,s.h*.32,'#2b1608');
+   oval(c,1.1,1.6+lift*.8,s.w*.38,s.h*.3,'#2b1608');
    c.globalAlpha=al;
    c.drawImage(s.img,ox,oy,s.w,s.h);
    if(s.gooCoat>.08){
     let sc=(typeof sampleSlimeColor==='function')?sampleSlimeColor(s.x,s.y):fill;
-    let ga=clamp(.35+s.gooCoat*.17,0,.52);
-    c.globalAlpha=al*s.gooCoat*.72;
-    oval(c,0,0,s.w*.34,s.h*.28,radial(c,-s.w*.06,-s.h*.06,s.w*.36,'rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+','+ga+')','rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+',0)'));
+    let ga=clamp(.36+s.gooCoat*.18,0,.54);
+    c.globalAlpha=al*s.gooCoat*.76;
+    oval(c,0,0,s.w*.35,s.h*.29,radial(c,-s.w*.06,-s.h*.06,s.w*.37,'rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+','+ga+')','rgba('+(sc[0]|0)+','+(sc[1]|0)+','+(sc[2]|0)+',0)'));
     c.globalAlpha=al*min(.42,s.gooCoat*.36);
     shape(c,[-s.w*.18,-s.h*.08,'Q',-s.w*.02,-s.h*.2,s.w*.14,-s.h*.06],null,'#fffaf0',1.15)
    }
@@ -1344,12 +1356,12 @@ function render(c,t,now){
  c.scale(1+squeeze*.009+(edgeLoad[1]+edgeLoad[3])*.016,1-squeeze*.013+(edgeLoad[0]+edgeLoad[2])*.014);c.translate(-216,-216);
  c.drawImage(scene.back.el,0,0,S,S);
  let metaNow=getMeta(index),isDarkBg=typeof darkItems!=='undefined'&&darkItems.has(index);
- if(mode==='jelly'||(metaNow&&metaNow.decor==='octopus'))drawJellyAura(c,now);
+ if(index===41||(metaNow&&metaNow.decor==='octopus'))drawJellyAura(c,now);
  else if(isDarkBg)drawDarkGlow(c,now);
  let bagged=isBagged();
  c.save();
  if(bagged)pressureClip(c)
- c.drawImage((broken||fingers.size||ghosts.length)?body.el:scene.food.el,0,0,S,S);
+ c.drawImage((bodyReady&&(broken||fingers.size||ghosts.length))?body.el:scene.food.el,0,0,S,S);
  drawSlimeSpecks(c);
  drawStuckShards(c);
  strands(c);
@@ -1385,6 +1397,18 @@ function render(c,t,now){
   c.globalAlpha=bagTearAnim*bagTearAnim;
   c.translate(216+e*92,216-e*165);c.rotate(e*.28);c.translate(-216,-216);
   c.drawImage(tornFilm.el,0,0,S,S);
+  c.restore()
+ }
+ if(jellyRipples.length){
+  c.save();
+  for(let jr of jellyRipples){
+   let p=clamp(jr.age/jr.life),ease=1-(1-p)*(1-p),wob=sin(p*12)*.055*(1-p);
+   let rx=(jr.r0+(jr.r1-jr.r0)*ease)*(1+wob),ry=(jr.r0+(jr.r1-jr.r0)*ease)*(1-wob);
+   c.globalAlpha=(1-p)*.42;
+   oval(c,jr.x,jr.y,rx,ry,null,isDarkBg?'#a8fbff':'#fff8f2',1.8*(1-p)+.5);
+   c.globalAlpha=(1-p)*.18;
+   oval(c,jr.x,jr.y,rx*.68,ry*.68,null,isDarkBg?'#d4c2ff':'#ffffff',1.1)
+  }
   c.restore()
  }
  if(cameraFlash>0){
@@ -1426,5 +1450,5 @@ function frame(){
  let topActive=typeof hasActiveToppings==='function'&&hasActiveToppings();
  let isDarkFrame=typeof darkItems!=='undefined'&&darkItems.has(index);
  let kickActive=typeof hapticKick!=='undefined'&&hapticKick.ring>.04;
- if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||isDarkFrame||marble||shardsMoving||topActive||kickActive||now<activeUntil||now-lastAction<1420)wake()
+ if(fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||jellyRipples.length||cameraFlash>0||bagTearAnim>0||mode==='jelly'||isDarkFrame||marble||shardsMoving||topActive||kickActive||now<activeUntil||now-lastAction<1420)wake()
 }
