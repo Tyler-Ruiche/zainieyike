@@ -8982,7 +8982,7 @@ function prepare(key,variation){
   if(old)try{if(old.stop)old.stop();if(old.destroy)old.destroy()}catch(_){}
   delete bank[oldId]
  }
- let a=api.createInnerAudioContext();a.src='/sound/'+key+(variation||'')+'.wav';
+ let a=api.createInnerAudioContext();a.src='/sound/'+key+(variation||'')+'.mp3';
  if(a.onError)a.onError(()=>{});
  bank[id]=a;miniPoolOrder.push(id)
  }else if(context){
