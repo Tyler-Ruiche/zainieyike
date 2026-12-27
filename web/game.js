@@ -597,7 +597,7 @@ $('studioSave').onclick=()=>{
  write('fillHex','');write('thread',cfg.thread);write('bubbles',cfg.bubbles);write('viscosity',cfg.viscosity);
  showDiy();
  buildNav();
- $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/茶点/宇宙）';
  choose(newId);
  notify('已保存「'+label+'」，开捏吧！')
 };
@@ -776,7 +776,7 @@ $('back').onclick=closeShelf;
 $('album').onclick=()=>{
  closeToppings(true);mirrCancel();
  $('play').hidden=true;$('shelf').hidden=false;
- $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/茶点/宇宙）';
  $('shelfSearch').value='';
  buildNav();
  shelf(getItemSeries(index).key)
@@ -799,7 +799,7 @@ document.onkeydown=e=>{
 };
 restoreCustomSlimes();
 buildNav();
-$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/茶点/宇宙）';
 const savedLast=read('last');
 const parsedLast=savedLast!==undefined&&savedLast!==null&&savedLast!==''?Number(savedLast):NaN;
 const initialIndex=Number.isInteger(parsedLast)&&parsedLast>=0&&parsedLast<items.length?parsedLast:32;

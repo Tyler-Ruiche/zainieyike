@@ -301,7 +301,7 @@ footer button{height:11.4cqw}
 <div class="bar"><button id="back" class="round" type="button" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>捏捏图鉴</h2><b id="score"></b></div>
 <nav id="seriesNav" aria-label="图鉴系列"></nav>
 <div class="shelf-tools">
-<input id="shelfSearch" type="search" placeholder="搜200款名称或标签（夜光/雪糕）" aria-label="搜索捏捏乐">
+<input id="shelfSearch" type="search" placeholder="搜300款名称或标签（夜光/茶点/宇宙）" aria-label="搜索捏捏乐">
 <button id="randomBtn" type="button">随机一款</button>
 </div>
 <div id="cards"></div>
@@ -1922,8 +1922,8 @@ function interior(id){
  if(a.el.dispose)a.el.dispose();return d
 }
 
-// Shared registry and 30-template 2.5D procedural renderer for extra squishies (ids 42..199 + custom DIY >= 200).
-const BUILTIN_COUNT = 200;
+// Shared registry and 35-template 2.5D procedural renderer for extra squishies (ids 42..299 + custom DIY >= 300).
+const BUILTIN_COUNT = 300;
 const extraMeta = Object.create(null);
 
 function seriesIds(k){
@@ -1934,6 +1934,11 @@ const CATALOG_SERIES = [
  { key: 'all', label: '全部', ids: () => Array.from({ length: items.length }, (_, i) => i) },
  { key: 'diy', label: '我的DIY', ids: () => seriesIds('diy') },
  { key: 'second', label: '第二弹', ids: () => [...wave2Order] },
+ { key: 'dimsum', label: '广式茶点', ids: () => seriesIds('dimsum') },
+ { key: 'hotpot', label: '火锅串串', ids: () => seriesIds('hotpot') },
+ { key: 'western', label: '西餐披萨', ids: () => seriesIds('western') },
+ { key: 'chinesesweet', label: '中式酥点', ids: () => seriesIds('chinesesweet') },
+ { key: 'cosmos', label: '宇宙秘境', ids: () => seriesIds('cosmos') },
  { key: 'japanese', label: '日料和果子', ids: () => seriesIds('japanese') },
  { key: 'icecream', label: '雪糕冰棒', ids: () => seriesIds('icecream') },
  { key: 'snacks', label: '零食饼干', ids: () => seriesIds('snacks') },
@@ -3312,6 +3317,509 @@ function drawExtraFood(c,b,id){
   }
   break;
  }
+ case 'dimsumBasket':{
+  if(d==='hargow'){
+   shadow(c,16,15,5,'rgba(56,36,16,.38)');
+   oval(c,216,220,140,128,radial(c,196,202,144,'#edd29e','#c99d5e','#8f6530'));clearSh(c);
+   oval(c,216,220,122,110,radial(c,196,202,126,'#f7ebd4','#d9ba86','#a67c44'));
+   // Bamboo steamer weave ring accent
+   oval(c,216,220,130,118,null,'rgba(110,72,28,.22)',2.4);
+   // Plump scalloped crescent translucent har gow dumpling
+   let dum=[106,238,'C',100,196,126,152,168,142,'Q',188,124,216,128,'Q',244,124,264,142,'C',306,152,332,196,326,238,'C',306,282,258,292,216,292,'C',174,292,126,282,106,238,'Z'];
+   shadow(c,10,12,5,'rgba(44,24,10,.30)');
+   shape(c,dum,radial(c,194,188,136,'#fffefa','#f4ece2','#d8c8b6'));clearSh(c);
+   c.save();path(c,dum);c.clip();
+   // Soft translucent curled shrimp silhouette peeking through skin
+   oval(c,214,226,84,48,radial(c,206,216,86,'#ffd9cf','#f7a499','#e07970'));
+   shape(c,[152,226,'C',158,186,256,184,274,222,'C',256,246,192,254,152,226,'Z'],'rgba(255,154,142,.42)');
+   for(let [tx,ty] of [[186,206],[214,202],[242,208]])shape(c,[tx,ty,tx-4,ty+36],null,'rgba(255,244,240,.52)',4.5);
+   // Curved sculpted translucent fan pleats radiating gracefully from belly
+   for(let i=-3;i<=3;i++){
+    let tx=216+i*24,bx=216+i*18,curve=i*10;
+    shape(c,[tx,128,'Q',tx+curve,186,bx,274],null,'rgba(176,152,128,.38)',3.2);
+    shape(c,[tx-2.2,130,'Q',tx+curve-2.2,186,bx-2,272],null,'rgba(255,255,255,.72)',1.8);
+   }
+   // Soft lower rim AO & glossy skin highlights
+   shape(c,[114,248,'Q',216,304,318,248],null,'rgba(156,130,104,.26)',12);
+   shine(c,180,168,58,18,.62,-.22);
+   shine(c,254,192,26,9,.36,.28);
+   extraDewDrops(c,216,214,82,6);
+   c.restore();
+  }else if(d==='liusha-bao'){
+   shadow(c,16,16,5,'rgba(56,34,12,.38)');
+   oval(c,216,226,138,124,radial(c,190,200,148,'#fffdf8','#f0e2ca','#cbb48d'));clearSh(c);
+   c.save();oval(c,216,226,138,124);c.clip();
+   for(let i=0;i<6;i++){
+    let a=i*TAU/6-.3;
+    shape(c,[216+cos(a)*28,194+sin(a)*22,'Q',216+cos(a+.3)*76,196+sin(a+.3)*68,216+cos(a)*126,204+sin(a)*112],null,'rgba(186,154,112,.32)',4);
+   }
+   let lava=[174,188,'C',184,158,248,158,258,188,'C',270,218,244,244,228,272,'C',216,294,200,256,184,234,'C',168,214,166,202,174,188,'Z'];
+   shape(c,lava,radial(c,208,190,68,'#fff3ad','#ffbf26','#cf7208'));
+   shine(c,196,184,24,10,.78,-.2);
+   oval(c,156,258,7,7,'#d6382b88');
+   shine(c,172,168,48,18,.48,-.38);
+   c.restore();
+  }else if(d==='swan-puff'){
+   shadow(c,16,16,5,'rgba(58,32,10,.4)');
+   shape(c,[156,136,'C',134,166,144,204,162,226,'C',182,248,198,242,202,218,'C',194,196,172,178,176,146,'C',180,118,162,106,142,118,'Z'],lin(c,136,112,200,242,c0,c1,c2));
+   shape(c,[142,118,118,130,144,132,'Z'],c3);
+   oval(c,158,124,4,4,'#2e1a0e');
+   oval(c,230,248,108,82,radial(c,206,222,118,c0,c1,c2));clearSh(c);
+   c.save();oval(c,230,248,108,82);c.clip();
+   for(let i=-3;i<=3;i++)shape(c,[138,248+i*18,'Q',232,220+i*18,334,254+i*14],null,i%2?'rgba(255,250,224,.36)':'rgba(128,68,14,.28)',4);
+   extraCrumbTexture(c,232,248,102,90,[c0,c2,'#703b0c44']);
+   shine(c,198,214,48,16,.46,-.26);
+   c.restore();
+  }else if(d==='siu-mai'){
+   shadow(c,16,16,5,'rgba(56,36,16,.38)');
+   oval(c,216,218,140,132,radial(c,196,200,146,'#edd29e','#c79a58','#8c622d'));clearSh(c);
+   oval(c,216,218,124,116,radial(c,196,200,128,'#f5e8d0','#d9b984','#a37940'));
+   for(let [sx,sy] of [[168,174],[264,174],[168,264],[264,264]]){
+    ball(c,sx,sy,46,44,[c0,c1,c2],.26);
+    for(let k=0;k<8;k++){let a=k*TAU/8;shape(c,[sx+cos(a)*28,sy+sin(a)*26,sx+cos(a)*44,sy+sin(a)*41],null,'#8c581255',2.6)}
+    oval(c,sx,sy,30,28,radial(c,sx-6,sy-6,32,'#ffd8bd','#f28d5e','#b84c24'));
+    for(let j=0;j<10;j++){let a=rand()*TAU,rr=rand()*20;oval(c,sx+cos(a)*rr,sy+sin(a)*rr,5.2,5.2,radial(c,sx+cos(a)*rr-1.5,sy+sin(a)*rr-1.5,6,'#ffe2a6',c3,'#9e2a0c'))}
+    shine(c,sx-12,sy-12,14,7,.52,-.45);
+   }
+  }else if(d==='rice-roll'){
+   for(let [ry,rot] of [[152,-.04],[218,.03],[284,-.03]]){
+    local(c,216,ry,rot,()=>{
+     shadow(c,12,10,4,'rgba(44,24,10,.34)');
+     rect(c,-128,-32,256,64,28,lin(c,0,-32,0,32,c0,c1,c2));clearSh(c);
+     c.save();rect(c,-126,-30,252,60,26,'#00000000');c.clip();
+     shape(c,[-126,-6,'Q',-40,18,40,-4,'Q',92,-16,126,6],null,c3+'bb',10);
+     for(let i=-4;i<=4;i+=2)oval(c,i*26,range(-10,12),4,2.4,'#fff8dc',null,0,range(0,TAU));
+     for(let i=-2;i<=2;i++)oval(c,i*48+14,range(-12,10),4.5,4.5,'#4d9632');
+     shine(c,-36,-14,74,8,.56,0);
+     c.restore();
+    });
+   }
+  }else if(d==='lotus-rice'){
+   shadow(c,18,16,5,'rgba(24,42,18,.42)');
+   let leaf=[96,174,216,104,336,174,336,272,216,336,96,272,'Z'];
+   shape(c,leaf,radial(c,192,188,168,c0,c1,c2));clearSh(c);
+   c.save();path(c,leaf);c.clip();
+   for(let i=0;i<10;i++){let a=i*TAU/10;shape(c,[216,220,216+cos(a)*150,220+sin(a)*150],null,'rgba(22,44,16,.28)',2.5)}
+   shape(c,[216,104,284,142,216,184,154,144,'Z'],radial(c,216,144,68,'#fff4d4',c3,'#b0822c'));
+   dust(c,216,144,54,48,['#fffdf0','#d99e36','#8c4f1c'],2.4);
+   shape(c,[96,224,336,224,'M',216,104,216,336],null,'#e6cba0',6);
+   c.restore();
+   extraDewDrops(c,216,238,94,8);
+  }else if(d==='wonton-bowl'){
+   shadow(c,18,16,5,'rgba(44,28,12,.4)');
+   oval(c,216,220,140,132,radial(c,190,192,150,'#ffffff','#ebe4d8','#b8aa98'));clearSh(c);
+   oval(c,216,220,120,112,radial(c,196,198,128,c0,c1,c2));
+   for(let [wx,wy,wa] of [[176,188,-.3],[256,190,.4],[186,254,.2],[252,252,-.35]]){
+    local(c,wx,wy,wa,()=>{
+     ball(c,0,0,34,26,['#fffef9','#f7e6c8','#d4b488'],.45);
+     oval(c,-4,0,16,11,'#ff9e9488');
+     shine(c,-10,-9,12,5,.56,-.3);
+    });
+   }
+   for(let i=0;i<14;i++)oval(c,range(128,304),range(134,306),4.5,4.5,i%3?c3:'#ffba3888');
+   shine(c,168,168,48,16,.44,-.38);
+  }else if(d==='malai-cake'){
+   local(c,216,218,-.05,()=>{
+    shadow(c,16,16,5,'rgba(48,24,8,.42)');
+    rect(c,-128,-112,256,224,42,radial(c,-36,-40,180,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-126,-110,252,220,40,'#00000000');c.clip();
+    extraCrumbTexture(c,0,0,126,180,[c3+'66',c0+'88','#4a240944']);
+    for(let i=0;i<26;i++)oval(c,range(-108,108),range(-90,90),range(2.5,7),range(2,5.5),'rgba(64,30,8,.22)');
+    shine(c,-46,-46,56,20,.36,-.34);
+    c.restore();
+   });
+  }else{
+   // char-siu-puff / dimsum-pastry
+   shadow(c,16,16,5,'rgba(52,26,8,.42)');
+   oval(c,216,220,136,112,radial(c,188,186,150,c0,c1,c2));clearSh(c);
+   c.save();oval(c,216,220,136,112);c.clip();
+   for(let i=0;i<5;i++)oval(c,216,220,124-i*20,98-i*16,null,i%2?'rgba(255,244,210,.28)':'rgba(110,48,10,.28)',4);
+   oval(c,216,218,52,28,radial(c,210,210,54,'#f08e68',c3,'#611c0c'));
+   for(let i=0;i<18;i++)oval(c,range(118,314),range(138,300),4.5,2.6,'#fff8dc',null,0,range(0,TAU));
+   extraCrumbTexture(c,216,220,122,80,[c0,c2,'#6e340e55']);
+   shine(c,176,174,52,18,.48,-.28);
+   c.restore();
+  }
+  break;
+ }
+ case 'hotpotDish':{
+  if(d==='hotpot-brick'){
+   local(c,216,216,-.06,()=>{
+    shadow(c,18,16,5,'rgba(52,10,8,.48)');
+    rect(c,-122,-102,244,204,26,radial(c,-36,-38,188,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-120,-100,240,200,24,'#00000000');c.clip();
+    for(let x of [-40,40]){shape(c,[x,-102,x,102],null,'rgba(52,8,4,.36)',5);shape(c,[x+3,-102,x+3,102],null,'rgba(255,166,112,.18)',2)}
+    shape(c,[-122,0,122,0],null,'rgba(52,8,4,.36)',5);
+    shape(c,[-122,3,122,3],null,'rgba(255,166,112,.18)',2);
+    for(let [cx,cy,ca] of [[-62,-44,.38],[56,-42,-.46],[-46,48,-.24],[58,44,.3]]){
+     local(c,cx,cy,ca,()=>{
+      shadow(c,2,3,2,'rgba(44,4,4,.35)');
+      shape(c,[-30,0,'C',-12,-14,16,-10,34,3,'C',12,13,-12,12,-30,0,'Z'],lin(c,-28,-8,34,6,'#ff5d2e','#c9140a','#7d0804'));clearSh(c);
+      shape(c,[-22,-2,'Q',2,-7,18,-1],null,'rgba(255,214,196,.42)',1.8);
+      shape(c,[-30,0,-40,-9],null,'#4a3216',3.6);
+     });
+    }
+    // Star anise center emblem
+    local(c,0,-2,.2,()=>{
+     shadow(c,2,2,2,'rgba(44,8,4,.36)');
+     for(let k=0;k<8;k++)local(c,0,0,k*TAU/8,()=>shape(c,[0,0,-4.5,-10,0,-20,4.5,-10,'Z'],'#6e3418'));
+     clearSh(c);
+     oval(c,0,0,5.5,5.5,'#a65a28');
+    });
+    for(let i=0;i<14;i++)oval(c,range(-96,96),range(-80,80),4.5,4.2,i%3?'#3b1c0e':c3);
+    shine(c,-48,-52,62,18,.44,-.28);
+    c.restore();
+    rect(c,-121,-101,242,202,25,null,'rgba(255,196,128,.16)',2.2);
+   });
+  }else if(d==='meatball-skewer'){
+   local(c,216,216,-.62,()=>{
+    shadow(c,8,8,3,'rgba(44,18,8,.4)');
+    rect(c,-9,-166,18,332,7,lin(c,-9,0,9,0,'#8c592e','#efd29e','#9e6d39'));clearSh(c);
+    for(let oy of [-86,0,86]){
+     ball(c,0,oy,50,46,[c0,c1,c2],.48);
+     for(let i=0;i<8;i++)oval(c,range(-30,30),oy+range(-26,26),4,3,i%2?c3:'#528f2e',null,0,range(0,TAU));
+     shine(c,-16,oy-16,18,8,.56,-.45);
+    }
+   });
+  }else if(d==='beef-roll'){
+   for(let [bx,by,ba] of [[158,186,-.28],[274,198,.24],[216,276,-.05]]){
+    local(c,bx,by,ba,()=>{
+     shadow(c,12,12,4,'rgba(44,16,12,.38)');
+     rect(c,-64,-44,128,88,38,lin(c,0,-44,0,44,c0,c1,c2));clearSh(c);
+     c.save();rect(c,-62,-42,124,84,36,'#00000000');c.clip();
+     for(let i=-2;i<=2;i++)shape(c,[-64,i*16,'Q',0,i*16+10,64,i*16-8],null,i%2?'rgba(255,244,238,.62)':'rgba(130,24,24,.38)',7);
+     c.restore();
+     oval(c,42,0,22,38,radial(c,38,0,36,c1,c2,c0));
+     for(let r of [24,14,6])oval(c,42,0,r*.6,r,null,r===14?'rgba(255,242,238,.78)':'rgba(132,28,28,.45)',3.2);
+     shine(c,-22,-18,28,9,.46,-.18);
+    });
+   }
+  }else if(d==='crispy-tripe'){
+   shadow(c,16,16,5,'rgba(44,14,8,.42)');
+   oval(c,216,222,136,118,radial(c,196,204,142,c3+'bb',c2,c2));clearSh(c);
+   for(let [tx,ty,tr] of [[190,178,-.2],[242,226,.18],[204,268,-.1]]){
+    local(c,tx,ty,tr,()=>{
+     let p=[-96,-28,'C',-54,-52,-12,-10,28,-38,'C',66,-56,102,-24,94,16,'C',84,48,38,32,0,46,'C',-44,58,-102,28,-96,-28,'Z'];
+     shape(c,p,radial(c,-20,-12,118,c0,c1,c2));
+     c.save();path(c,p);c.clip();
+     for(let i=0;i<75;i++)oval(c,range(-88,88),range(-36,36),2.8,2.2,pick([c0+'99',c2+'aa','#381a1044']));
+     shine(c,-26,-16,42,10,.42,-.2);
+     c.restore();
+    });
+   }
+  }else if(d==='oyster-garlic'){
+   shadow(c,18,16,5,'rgba(36,28,24,.46)');
+   let sh=[102,196,'C',126,96,316,96,336,204,'C',338,308,266,348,216,348,'C',156,348,94,296,102,196,'Z'];
+   shape(c,sh,radial(c,190,176,168,c0,c1,c2));clearSh(c);
+   c.save();path(c,sh);c.clip();
+   for(let i=0;i<9;i++){let a=TAU/2+i*.34;shape(c,[216,320,216+cos(a)*190,320+sin(a)*220],null,'rgba(52,44,38,.28)',4)}
+   oval(c,216,220,86,68,radial(c,198,200,92,'#fffef6','#e8dec8','#b8a88e'));
+   for(let i=0;i<36;i++)oval(c,range(148,284),range(172,268),range(5,10),range(4,7),i%6===0?'#d92d1e':i%7===0?'#4d9632':c3,null,0,range(0,TAU));
+   shine(c,184,188,36,12,.56,-.32);
+   c.restore();
+  }else if(d==='fried-pork'){
+   for(let [fx,fy,fa,fw] of [[156,178,-.45,108],[262,172,.38,112],[168,268,.28,114],[264,258,-.36,108],[216,216,-.08,128]]){
+    local(c,fx,fy,fa,()=>{
+     shadow(c,10,10,3,'rgba(52,22,6,.38)');
+     rect(c,-fw/2,-24,fw,48,22,lin(c,0,-24,0,24,c0,c1,c2));clearSh(c);
+     extraCrumbTexture(c,0,0,fw*.44,44,[c0,c2,c3]);
+     shine(c,-fw*.18,-9,fw*.24,6,.42,0);
+    });
+   }
+  }else{
+   // ring-roll
+   for(let [rx,ry,ra] of [[168,186,-.28],[262,192,.25],[216,262,-.06]]){
+    local(c,rx,ry,ra,()=>{
+     shadow(c,12,12,4,'rgba(48,24,8,.38)');
+     rect(c,-72,-40,144,80,34,lin(c,0,-40,0,40,c0,c1,c2));clearSh(c);
+     for(let x of [-38,0,38])shape(c,[x,-36,'Q',x+12,0,x-6,36],null,'rgba(128,60,12,.25)',3);
+     oval(c,52,0,18,34,radial(c,48,0,30,c1,c2,c0));
+     for(let r of [22,12,5])oval(c,52,0,r*.55,r,null,'rgba(92,38,10,.38)',2.5);
+     shine(c,-18,-16,32,8,.46,-.15);
+    });
+   }
+  }
+  break;
+ }
+ case 'westernPlate':{
+  if(d==='pizza-slice'){
+   shadow(c,18,18,5,'rgba(56,24,8,.44)');
+   let sl=[216,74,342,318,'Q',216,356,90,318,'Z'];
+   shape(c,sl,radial(c,216,232,188,c0,c1,c2));clearSh(c);
+   c.save();path(c,sl);c.clip();
+   // Bubbling golden-brown cheese spots
+   for(let [cx,cy,cr] of [[194,142,10],[232,196,12],[170,248,14],[266,244,11],[204,284,10]])oval(c,cx,cy,cr,cr*.72,'rgba(196,102,16,.26)');
+   // Flat seared pepperoni slices with crispy rim & fat marbling specks
+   for(let [px,py,pa] of [[216,162,.2],[184,226,-.3],[252,222,.4],[152,282,-.2],[218,278,.15],[280,278,-.35]]){
+    local(c,px,py,pa,()=>{
+     shadow(c,2,3,1.5,'rgba(82,22,8,.34)');
+     oval(c,0,0,24,19,radial(c,-4,-4,25,'#d93824',c3,'#6b120c'));clearSh(c);
+     oval(c,0,0,23,18,null,'rgba(78,14,8,.55)',2.4);
+     for(let [fx,fy] of [[-8,-5],[6,-4],[-3,5],[9,4],[-11,3]])oval(c,fx,fy,2.4,1.8,'rgba(255,204,172,.52)');
+     shine(c,-7,-6,8,3.2,.28,-.35);
+    });
+   }
+   for(let [bx,by,ba] of [[224,200,.4],[190,256,-.5],[260,254,.2]]){
+    local(c,bx,by,ba,()=>{oval(c,0,0,13,6.5,'#4d9632');shape(c,[-9,0,9,0],null,'#2f6b1c',1.2)});
+   }
+   shape(c,[86,296,'Q',216,336,346,296,346,360,86,360,'Z'],lin(c,0,296,0,356,'#e3a244','#b5641a','#73360a'));
+   shape(c,[88,298,'Q',216,338,344,298],null,'rgba(255,226,158,.45)',3.2);
+   shine(c,192,158,38,12,.42,-.55);
+   c.restore();
+  }else if(d==='burger-stack'){
+   shadow(c,18,16,5,'rgba(44,20,8,.44)');
+   // Bottom bun
+   rect(c,92,278,248,54,24,lin(c,92,278,92,332,c1,c2));clearSh(c);
+   // Double patties + melted cheddar
+   rect(c,86,244,260,42,18,lin(c,86,244,86,286,'#7a3c22',c3,'#2e1309'));
+   shape(c,[96,240,336,240,312,262,256,248,216,278,162,248,116,258,'Z'],'#ffd43b');
+   rect(c,88,206,256,42,18,lin(c,88,206,88,248,'#7a3c22',c3,'#2e1309'));
+   shape(c,[88,204,'Q',124,186,156,204,'Q',188,222,220,202,'Q',252,184,284,206,'Q',314,224,344,200,336,218,92,218,'Z'],'#5eb838');
+   rect(c,98,186,236,22,10,'#e83e2b');
+   // Domed sesame brioche top bun
+   let top=[90,190,'C',90,98,342,98,342,190,'Q',216,202,90,190,'Z'];
+   shape(c,top,radial(c,184,126,156,c0,c1,c2));
+   for(let [sx,sy,sa] of [[156,136,.3],[204,120,-.2],[254,132,.4],[182,158,-.3],[236,156,.2],[284,158,.5],[138,164,-.4]])oval(c,sx,sy,5.5,3,'#fff7d6',null,0,sa);
+   shine(c,172,126,54,18,.5,-.32);
+  }else if(d==='pasta-nest'){
+   shadow(c,18,16,5,'rgba(44,32,16,.38)');
+   oval(c,216,218,142,132,radial(c,192,192,150,'#ffffff','#ebe4d6','#b8aa96'));clearSh(c);
+   oval(c,216,218,120,110,radial(c,198,196,126,c0,c1,c2));
+   for(let i=0;i<9;i++)oval(c,216+sin(i)*6,218+cos(i)*5,104-i*9,90-i*8,null,i%2?c0:c1,11);
+   for(let [mx,my,ma] of [[176,184,-.3],[252,192,.5],[214,252,.1]])oval(c,mx,my,20,14,c3,null,0,ma);
+   for(let i=0;i<12;i++)oval(c,range(148,284),range(150,286),4,4,'#4e9632');
+   shine(c,178,176,46,16,.44,-.35);
+  }else if(d==='wellington'){
+   local(c,216,218,-.08,()=>{
+    shadow(c,18,16,5,'rgba(48,20,10,.44)');
+    rect(c,-128,-88,256,176,34,lin(c,-128,-88,128,88,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-126,-86,252,172,32,'#00000000');c.clip();
+    for(let i=-5;i<=5;i++)shape(c,[i*36-60,-90,i*36+60,90,'M',i*36+60,-90,i*36-60,90],null,'rgba(110,48,10,.3)',3.5);
+    oval(c,62,0,58,64,radial(c,58,0,62,'#f29b9b',c3,'#5c1616'));
+    oval(c,62,0,58,64,null,'#4a301e',8);
+    shine(c,-52,-38,56,16,.46,-.2);
+    c.restore();
+   });
+  }else if(d==='lobster-bake'){
+   shadow(c,18,16,5,'rgba(52,16,8,.46)');
+   let shell=[108,162,'C',128,96,268,94,322,164,'C',346,204,332,276,274,316,'C',222,350,152,334,118,284,'C',94,248,92,202,108,162,'Z'];
+   shape(c,shell,radial(c,190,174,172,c0,c1,c2));clearSh(c);
+   for(let y of [170,218,266])shape(c,[104,y,'Q',216,y+24,330,y-4],null,'rgba(72,14,6,.36)',4);
+   oval(c,216,220,74,92,radial(c,200,192,98,'#fff4bd',c3,'#b56e12'));
+   for(let i=0;i<18;i++)oval(c,range(168,264),range(154,284),range(5,11),range(4,8),i%4===0?'#4e9632':'#853a0c55');
+   shine(c,186,184,32,12,.56,-.32);
+  }else if(d==='taco-shell'){
+   shadow(c,18,16,5,'rgba(56,30,8,.42)');
+   shape(c,[96,278,'C',96,120,336,120,336,278,'Q',216,310,96,278,'Z'],radial(c,202,172,160,'#c95c32','#732c14','#3d1408'));clearSh(c);
+   shape(c,[106,228,'Q',142,166,174,218,'Q',212,158,248,214,'Q',286,162,324,226,314,252,116,252,'Z'],'#66b834');
+   for(let [tx,ty] of [[156,222],[216,214],[268,224],[190,236]])rect(c,tx-10,ty-10,20,20,5,'#e83a24');
+   let sh=[90,282,'C',100,198,332,198,342,282,'Q',216,322,90,282,'Z'];
+   shape(c,sh,lin(c,100,210,332,306,c0,c1,c2));
+   extraCrumbTexture(c,216,262,92,80,[c0,c2,'#854e0c55']);
+   shine(c,182,238,52,12,.46,-.12);
+  }else if(d==='bagel-melt'){
+   shadow(c,18,16,5,'rgba(52,26,8,.44)');
+   oval(c,216,218,136,128,radial(c,186,176,164,c0,c1,c2));clearSh(c);
+   shape(c,[146,246,184,218,248,220,286,252,258,286,216,266,172,284,'Z'],c3);
+   oval(c,216,218,46,42,radial(c,216,218,46,'#5e3410','#381d08','#201004'));
+   for(let i=0;i<32;i++){let a=range(0,TAU),rr=range(64,120);oval(c,216+cos(a)*rr,218+sin(a)*rr*.92,4.5,2.5,i%2?'#fff6d6':'#38281c',null,0,a)}
+   shine(c,176,158,52,18,.48,-.4);
+  }else if(d==='onion-tower'){
+   for(let [ox,oy,or] of [[156,264,58],[274,258,58],[172,182,56],[262,178,56],[216,220,66]]){
+    shadow(c,10,10,3,'rgba(52,26,6,.36)');
+    oval(c,ox,oy,or,or*.9,radial(c,ox-14,oy-14,or*1.2,c0,c1,c2));clearSh(c);
+    extraCrumbTexture(c,ox,oy,or*.82,52,[c0,c2,'#7a440855']);
+    oval(c,ox,oy,or*.4,or*.34,'rgba(72,36,8,.28)');
+    shine(c,ox-18,oy-20,or*.34,or*.14,.46,-.4);
+   }
+  }else{
+   // baguette / panini
+   local(c,216,216,-.38,()=>{
+    shadow(c,18,16,5,'rgba(52,26,8,.42)');
+    rect(c,-146,-68,292,136,56,lin(c,0,-68,0,68,c0,c1,c2));clearSh(c);
+    c.save();rect(c,-144,-66,288,132,54,'#00000000');c.clip();
+    for(let x of [-86,-28,28,86])shape(c,[x-22,-54,'Q',x,0,x+22,54],null,c3+'bb',9);
+    extraCrumbTexture(c,0,0,124,110,[c0,c2,'#5e320a55']);
+    shine(c,-44,-28,68,14,.48,-.06);
+    c.restore();
+   });
+  }
+  break;
+ }
+ case 'chinesePastry':{
+  if(d==='mooncake'||d==='snow-mooncake'){
+   shadow(c,18,16,5,d==='snow-mooncake'?'rgba(42,60,88,.34)':'rgba(56,28,8,.44)');
+   for(let i=0;i<12;i++){let a=i*TAU/12;oval(c,216+cos(a)*104,218+sin(a)*104,32,32,radial(c,200,198,142,c0,c1,c2))}
+   clearSh(c);
+   oval(c,216,218,116,116,radial(c,192,190,128,c0,c1,c2));
+   oval(c,216,218,98,98,null,d==='snow-mooncake'?'rgba(140,165,204,.45)':'rgba(84,38,8,.42)',4);
+   oval(c,216,218,74,74,null,d==='snow-mooncake'?'rgba(140,165,204,.35)':'rgba(84,38,8,.32)',3);
+   for(let i=0;i<8;i++){
+    let a=i*TAU/8;
+    local(c,216,218,a,()=>oval(c,0,-40,14,24,null,d==='snow-mooncake'?'rgba(156,180,214,.45)':'rgba(255,232,174,.38)',2.6));
+   }
+   oval(c,216,218,18,18,d==='snow-mooncake'?c3+'aa':c3+'88');
+   shine(c,180,176,48,18,.48,-.42);
+  }else if(d==='blossom-pastry'){
+   shadow(c,16,16,5,'rgba(64,24,42,.36)');
+   for(let i=0;i<5;i++){
+    local(c,216,218,i*TAU/5,()=>{
+     shape(c,[0,0,'C',-64,-34,-66,-116,0,-130,'C',66,-116,64,-34,0,0,'Z'],lin(c,0,0,0,-130,c2,c1,c0));
+     shape(c,[0,-12,0,-108],null,'rgba(148,54,84,.2)',2.4);
+    });
+   }
+   clearSh(c);
+   oval(c,216,218,34,34,radial(c,208,210,36,'#fff4ba',c3,'#b87c18'));
+   for(let i=0;i<10;i++){let a=i*TAU/10;oval(c,216+cos(a)*20,218+sin(a)*20,3.8,3.8,'#fff8d6')}
+   shine(c,178,174,40,14,.42,-.4);
+  }else if(d==='qingtuan'){
+   local(c,216,220,-.08,()=>{
+    shadow(c,10,12,4,'rgba(24,42,20,.26)');
+    rect(c,-108,-108,216,216,18,'#faf4e8','rgba(176,158,128,.4)',2);clearSh(c);
+   });
+   ball(c,216,214,114,106,[c0,c1,c2],.48);
+   extraDewDrops(c,216,204,84,8);
+  }else if(d==='persimmon'){
+   shadow(c,18,16,5,'rgba(62,22,8,.42)');
+   for(let i=0;i<4;i++){let a=i*TAU/4+.4;oval(c,216+cos(a)*30,224+sin(a)*22,94,86,radial(c,192,190,126,c0,c1,c2))}
+   clearSh(c);
+   dust(c,216,228,116,120,['#ffffff99','#fff5f066'],3.2);
+   for(let i=0;i<4;i++){
+    local(c,216,144,i*TAU/4+.78,()=>shape(c,[0,0,'C',-24,-10,-22,-46,0,-56,'C',22,-46,24,-10,0,0,'Z'],lin(c,0,0,0,-54,c3,'#1f4216')));
+   }
+   oval(c,216,142,16,11,'#54361a');
+   shine(c,174,196,42,18,.48,-.36);
+  }else if(d==='roll-cake'){
+   local(c,216,216,-.14,()=>{
+    shadow(c,16,16,5,'rgba(48,26,10,.42)');
+    rect(c,-126,-86,252,172,48,lin(c,0,-86,0,86,c0,c1,c2));clearSh(c);
+    extraCrumbTexture(c,-26,0,100,150,[c0,c2,'#ffffff66']);
+    oval(c,68,0,62,84,radial(c,64,0,82,'#fffaf0',c0,c2));
+    for(let r of [62,44,28,12])oval(c,68,0,r*.72,r,null,r===44||r===12?c3:'#fffef8',10);
+    shine(c,-48,-36,56,16,.44,-.2);
+   });
+  }else if(d==='pear-stew'){
+   shadow(c,18,16,5,'rgba(36,24,14,.42)');
+   oval(c,216,220,136,128,radial(c,192,190,148,'#fffdf8','#ebe4d6','#b5a690'));clearSh(c);
+   oval(c,216,220,116,108,radial(c,198,198,124,c0,c1,c2));
+   for(let [px,py,pa] of [[184,186,-.3],[248,214,.4],[202,262,.2]])oval(c,px,py,28,18,c3+'44',null,0,pa);
+   for(let [gx,gy] of [[174,234],[244,174],[252,256],[208,196]])oval(c,gx,gy,9,5,c3,null,0,range(0,TAU));
+   shine(c,176,174,48,18,.52,-.36);
+  }else if(d==='dragon-candy'){
+   for(let [dx,dy] of [[156,178],[272,182],[168,266],[268,264],[216,218]]){
+    ball(c,dx,dy,56,50,[c0,c1,c2],.32);
+    for(let k=0;k<6;k++)shape(c,[dx-42,dy-18+k*7,'Q',dx,dy-34+k*12,dx+42,dy-12+k*6],null,'rgba(255,255,255,.52)',1.8);
+    dust(c,dx,dy,48,46,['#ffffffdd',c0],2.6);
+   }
+  }else{
+   // mung-cake
+   local(c,216,216,-.06,()=>{
+    shadow(c,16,16,5,'rgba(44,42,18,.38)');
+    rect(c,-112,-112,224,224,26,radial(c,-36,-40,180,c0,c1,c2));clearSh(c);
+    rect(c,-90,-90,180,180,18,null,c3+'55',3.6);
+    for(let i=0;i<4;i++)local(c,0,0,i*TAU/4,()=>oval(c,0,-38,20,30,null,c3+'44',3));
+    extraCrumbTexture(c,0,0,104,130,[c0,c2,'#ffffff55']);
+    shine(c,-44,-48,48,16,.44,-.32);
+   });
+  }
+  break;
+ }
+ case 'cosmosArtifact':{
+  const isDark=!!s.dark;
+  if(isDark)oval(c,216,218,168,160,radial(c,216,218,168,c3+'55',c1+'28','#00000000'));
+  if(d==='black-hole'){
+   local(c,216,218,-.28,()=>{
+    oval(c,0,0,152,44,null,c3+'cc',18);
+    oval(c,0,0,144,38,null,'#ffd873aa',6);
+   });
+   ball(c,216,218,86,86,[c0,c1,c2],.4);
+   oval(c,216,218,88,88,null,c3+'ee',4.5);
+   local(c,216,218,-.28,()=>{
+    c.save();c.beginPath();c.rect(-180,0,360,80);c.clip();
+    oval(c,0,0,152,44,null,c3,16);
+    oval(c,0,0,144,38,null,'#fff2b8',5);
+    c.restore();
+   });
+  }else if(d==='saturn-ring'){
+   local(c,216,218,-.32,()=>{
+    c.save();c.beginPath();c.rect(-180,-80,360,80);c.clip();
+    oval(c,0,0,162,48,null,c3+'aa',22);
+    oval(c,0,0,142,40,null,c0+'cc',8);
+    c.restore();
+   });
+   ball(c,216,218,96,96,[c0,c1,c2],.48);
+   c.save();oval(c,216,218,96,96);c.clip();
+   for(let i=-2;i<=2;i++)shape(c,[110,218+i*24,'Q',216,204+i*24,322,226+i*22],null,i%2?'rgba(255,255,255,.22)':c3+'33',14);
+   c.restore();
+   local(c,216,218,-.32,()=>{
+    c.save();c.beginPath();c.rect(-180,0,360,80);c.clip();
+    oval(c,0,0,162,48,null,c3+'dd',22);
+    oval(c,0,0,142,40,null,'#ffffffcc',6);
+    c.restore();
+   });
+  }else if(d==='moon-crater'){
+   ball(c,216,218,128,126,[c0,c1,c2],.32);
+   for(let [cx,cy,cr] of [[168,178,28],[264,192,20],[238,266,32],[158,262,16],[208,218,14]]){
+    oval(c,cx,cy,cr,cr*.9,radial(c,cx+cr*.25,cy+cr*.25,cr,c1,c2,c2));
+    oval(c,cx,cy,cr,cr*.9,null,c0+'66',2);
+   }
+  }else if(d==='neon-cube'){
+   local(c,216,220,0,()=>{
+    shadow(c,14,16,6,'rgba(16,12,42,.44)');
+    shape(c,[0,-124,116,-60,0,4,-116,-60,'Z'],lin(c,0,-124,0,4,c0,c1));
+    shape(c,[-116,-60,0,4,0,126,-116,62,'Z'],lin(c,-116,-60,0,126,c1,c2));
+    shape(c,[116,-60,0,4,0,126,116,62,'Z'],lin(c,116,-60,0,126,c3,c2));clearSh(c);
+    extraFacetHighlight(c,[0,-112,92,-60,0,-8,-92,-60,'Z'],.28);
+    shape(c,[0,-32,36,0,0,32,-36,0,'Z'],radial(c,0,0,38,'#ffffff',c0,c3));
+   });
+  }else if(d==='star-hourglass'){
+   shadow(c,14,14,5,'rgba(18,12,46,.4)');
+   let hg=[142,96,290,96,'C',290,164,234,196,226,218,'C',234,240,290,272,290,340,142,340,'C',142,272,198,240,206,218,'C',198,196,142,164,142,96,'Z'];
+   shape(c,hg,lin(c,142,96,290,340,c0+'cc',c1+'bb',c2+'dd'));clearSh(c);
+   shape(c,[162,126,270,126,'Q',216,184,162,126,'Z'],c3+'aa');
+   shape(c,[162,332,'Q',216,258,270,332,'Z'],radial(c,216,306,62,c0,c3,c1));
+   shape(c,[216,178,216,282],null,c0+'cc',4);
+   rect(c,128,84,176,18,8,lin(c,128,84,304,84,c2,c0,c2));
+   rect(c,128,334,176,18,8,lin(c,128,334,304,334,c2,c0,c2));
+   shine(c,176,146,16,34,.52,-.2);
+  }else if(d==='cyber-heart'){
+   let h=[216,148,'C',180,92,88,128,108,218,'C',124,284,186,322,216,346,'C',246,322,308,284,324,218,'C',344,128,252,92,216,148,'Z'];
+   shadow(c,16,16,5,'rgba(32,12,56,.44)');
+   shape(c,h,lin(c,104,118,328,340,c0,c1,c2,c3));clearSh(c);
+   extraFacetHighlight(c,[216,148,144,158,216,256,'Z'],.24);
+   extraFacetHighlight(c,[216,148,288,158,216,256,'Z'],.14);
+   shine(c,164,162,34,14,.58,-.52);
+  }else if(d==='meteor-brick'){
+   shadow(c,16,16,5,'rgba(16,8,28,.5)');
+   let mp=[116,136,222,94,324,144,338,266,246,342,122,304,96,210,'Z'];
+   shape(c,mp,radial(c,192,188,158,c0,c1,c2));clearSh(c);
+   shape(c,[142,158,218,196,288,162,'M',218,196,192,272,262,302,'M',192,272,138,264],null,c3,7);
+   shape(c,[142,158,218,196,288,162,'M',218,196,192,272,262,302],null,'#fff2b8',2.4);
+  }else if(d==='sun-emblem'){
+   shadow(c,14,14,5,'rgba(44,24,6,.4)');
+   star(c,216,218,146,12,c0,c3);clearSh(c);
+   ball(c,216,218,98,98,[c0,c1,c2],.55);
+   oval(c,216,218,74,74,null,c3+'bb',4);
+   star(c,216,218,52,8,c0,c1);
+  }else if(d==='nebula-tower'){
+   shadow(c,14,14,5,'rgba(24,16,52,.36)');
+   for(let i=0;i<5;i++){
+    oval(c,216,286-i*42,114-i*16,42,radial(c,196,276-i*42,118-i*14,c0,c1,i%2?c3:c2));
+   }
+   clearSh(c);
+   for(let sgn of [-1,1])shape(c,[216+sgn*54,288,'Q',216+sgn*74,328,216+sgn*42,356],null,c3+'cc',7);
+   shine(c,184,186,34,14,.52,-.42);
+  }else{
+   // cosmos-orb
+   ball(c,216,218,128,126,[c0,c1,c2],.52);
+   c.save();oval(c,216,218,128,126);c.clip();
+   for(let i=0;i<4;i++)shape(c,[84,174+i*36,'Q',216,134+i*48,348,186+i*28],null,i%2?c3+'55':'rgba(255,255,255,.26)',24);
+   shine(c,172,162,48,20,.6,-.42);
+   c.restore();
+  }
+  for(let i=0;i<10;i++)extraSparkle(c,range(82,350),range(86,348),range(5,13),pick(['#ffffffea',c0,c3]));
+  break;
+ }
  }
  return s.texture||10;
 }
@@ -3333,6 +3841,11 @@ function locateExtraRegions(id){
   else if(s.decor==='muscat-cluster'){for(let [gx,gy] of [[178,158],[254,158],[144,216],[216,216],[288,216],[180,276],[252,276],[216,326]])zone(gx,gy,40)}
   else if(s.decor==='dango'){for(let i=0;i<3;i++){let o=-88+i*88;zone(216-sin(-.62)*o,216+cos(-.62)*o,46)}}
   else if(s.decor==='gummy-bear-bag'){for(let [bx,by] of [[154,174],[278,176],[168,268],[266,272],[216,216]])zone(bx,by,34)}
+  else if(s.decor==='siu-mai'){for(let [sx,sy] of [[168,174],[264,174],[168,264],[264,264]])zone(sx,sy,44)}
+  else if(s.decor==='meatball-skewer'){for(let o of [-86,0,86])zone(216-sin(-.62)*o,216+cos(-.62)*o,48)}
+  else if(s.decor==='rice-roll'){for(let ry of [152,218,284])zone(216,ry,58,34)}
+  else if(s.decor==='beef-roll'){for(let [bx,by] of [[158,186],[274,198],[216,276]])zone(bx,by,54)}
+  else if(s.decor==='wonton-bowl'){for(let [wx,wy] of [[176,188],[256,190],[186,254],[252,252]])zone(wx,wy,40)}
   else{
    const count=max(2,n||6);
    for(let i=0;i<min(6,count-1);i++){let a=TAU*i/min(6,count-1);zone(216+sin(a)*92,216-cos(a)*86,42)}
@@ -3372,10 +3885,10 @@ function drawExtraInterior(id){
   if(s.sparkles){
    dust(c,216,216,158,160,['#7ef6ff','#ff9ed8','#e3c4ff','#fff8bd'],3.4);
    for(let i=0;i<22;i++)extraSparkle(c,range(88,344),range(96,336),range(5,14),pick(['#ffffffea','#a8ffffdd','#ffc8ebdd']));
-  }else if(s.shape==='treasureGem'||s.shape==='crystalCluster'||s.hit==='crystal'){
+  }else if(s.shape==='treasureGem'||s.shape==='crystalCluster'||s.shape==='cosmosArtifact'||s.hit==='crystal'){
    for(let i=0;i<10;i++)extraFacetHighlight(c,[range(40,340),range(40,340),range(120,390),range(60,360),range(80,320),range(180,400),'Z'],.14);
    dust(c,216,216,158,130,[pal[0],pal[2],'#ffffff88'],3.1);
-  }else if(s.shape==='snackBiscuit'||s.shape==='layeredBrick'){
+  }else if(s.shape==='snackBiscuit'||s.shape==='layeredBrick'||s.shape==='chinesePastry'||s.shape==='westernPlate'){
    for(let i=0;i<5;i++)shape(c,[42,96+i*64,'Q',216,120+i*56,390,88+i*66],null,'rgba(255,244,218,.18)',14);
    extraCrumbTexture(c,216,216,156,220,[pal[0],pal[2],'rgba(92,48,14,.28)']);
   }else if(s.zoneStyle==='pearls'||s.mode==='ramune'){
@@ -7767,6 +8280,2430 @@ registerExtraItems([
  }
 ]);
 
+// 25 extra squishies: dimsum (广式茶点, 200..219) & hotpot part 1 (火锅串串, 220..224).
+registerExtraItems([
+ // === dimsum · 广式茶点 (200..219) ===
+ {
+  id: 200,
+  series: 'dimsum',
+  name: '晶莹虾饺皇',
+  bagTitle: '晶莹虾饺皇',
+  bagSubtitle: 'HAR GOW',
+  bagStamp: '爆汁',
+  tag: '爆汁',
+  prompt: '轻捏半透澄面褶子，挤出鲜虾汁',
+  tip: '弹润水晶皮裹着整只Q弹粉虾',
+  fill: 'ff9e9e',
+  mode: 'dumplings',
+  hit: 'mochi',
+  rub: 'juice',
+  delay: 148, radius: 52, memory: .44, flex: .92, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fffef9', '#f5ece0', '#d9c8b4', '#f28c88'],
+  innerColors: ['#ffe6e6', '#ff9e9e', '#d65c5c'],
+  decor: 'hargow',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 201,
+  series: 'dimsum',
+  name: '爆浆流沙包',
+  bagTitle: '爆浆流沙包',
+  bagSubtitle: 'CUSTARD BAO',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '按压松软奶白蒸包，挤出咸蛋黄流沙',
+  tip: '滚烫金黄流沙顺着面皮缓缓涌开',
+  fill: 'f7b52b',
+  mode: 'egg',
+  hit: 'foam',
+  rub: 'yolk',
+  delay: 158, radius: 54, memory: .42, flex: .88, flow: .94,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fffef8', '#f5e8cf', '#d4b88c', '#e68c0f'],
+  innerColors: ['#fff4ba', '#ffbf2b', '#c96f08'],
+  decor: 'liusha-bao',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 10
+ },
+ {
+  id: 202,
+  series: 'dimsum',
+  name: '千层叉烧酥',
+  bagTitle: '千层叉烧酥',
+  bagSubtitle: 'CHAR SIU PUFF',
+  bagStamp: '酥皮',
+  tag: '酥皮',
+  prompt: '捏裂层层金黄酥皮，揉开蜜汁叉烧',
+  tip: '听脆酥簌簌掉渣，甜香酱汁渗出',
+  fill: 'c44f2d',
+  mode: 'lotus',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 162, radius: 48, memory: .22, flex: .48, flow: .34,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#ffecc2', '#e0983b', '#944a14', '#b8381d'],
+  innerColors: ['#f79977', '#c44f2d', '#73210e'],
+  decor: 'char-siu-puff',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 18
+ },
+ {
+  id: 203,
+  series: 'dimsum',
+  name: '豉汁凤爪盅',
+  bagTitle: '豉汁凤爪',
+  bagSubtitle: 'STEAMED CLAWS',
+  bagStamp: '软糯',
+  tag: '软糯',
+  prompt: '揉按虎皮豉汁凤爪，挤出浓郁酱胶',
+  tip: '酱香胶质绵软回弹，越揉越油亮',
+  fill: 'a84323',
+  mode: 'cornrib',
+  hit: 'jelly',
+  rub: 'syrup',
+  delay: 160, radius: 48, memory: .46, flex: .78, flow: .68,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#f2a46b', '#b84f2a', '#69220e', '#382218'],
+  innerColors: ['#e07a52', '#a84323', '#5c1b0b'],
+  decor: 'dimsum-pastry',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 12
+ },
+ {
+  id: 204,
+  series: 'dimsum',
+  name: '榴莲天鹅酥',
+  bagTitle: '榴莲天鹅酥',
+  bagSubtitle: 'SWAN PASTRY',
+  bagStamp: '酥脆',
+  tag: '酥脆',
+  prompt: '轻捏千层羽翼脆皮，挤出猫山王果泥',
+  tip: '细密起酥层层剥落，露金黄榴莲馅',
+  fill: 'f5c842',
+  mode: 'palm',
+  hit: 'flake',
+  rub: 'cream',
+  delay: 158, radius: 49, memory: .26, flex: .56, flow: .54,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fff2cc', '#e8b45c', '#a86920', '#5e3510'],
+  innerColors: ['#fff5bd', '#f5c842', '#bd8814'],
+  decor: 'swan-puff',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 205,
+  series: 'dimsum',
+  name: '蟹籽干蒸烧卖',
+  bagTitle: '干蒸烧卖',
+  bagSubtitle: 'SIU MAI',
+  bagStamp: '爆珠',
+  tag: '爆珠',
+  prompt: '逐颗按爆橙红蟹籽，揉紧弹嫩肉芯',
+  tip: '薄黄云吞皮托住饱满鲜虾肉丸',
+  fill: 'f27d29',
+  mode: 'ikura',
+  hit: 'pop',
+  rub: 'squish',
+  delay: 136, radius: 44, memory: .36, flex: .72, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fff0a8', '#f0bd3e', '#b57b16', '#f26222'],
+  innerColors: ['#ffd4a8', '#f28c5c', '#b5451e'],
+  decor: 'siu-mai',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 10
+ },
+ {
+  id: 206,
+  series: 'dimsum',
+  name: '芒果班戟枕',
+  bagTitle: '芒果班戟',
+  bagSubtitle: 'MANGO CREPE',
+  bagStamp: '奶霜',
+  tag: '奶霜',
+  prompt: '按扁软乎乎鹅黄班戟枕，看它鼓起',
+  tip: '嫩薄蛋皮里藏满云朵奶油与芒果',
+  fill: 'ffdf6b',
+  mode: 'bun',
+  hit: 'foam',
+  rub: 'cream',
+  delay: 152, radius: 58, memory: .48, flex: 1.06, flow: .38,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'layeredBrick',
+  colors: ['#fff6bf', '#f7ca48', '#c98e1a', '#fffaf0'],
+  innerColors: ['#fffbe6', '#ffd954', '#d98f16'],
+  decor: 'custom-brick',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 7
+ },
+ {
+  id: 207,
+  series: 'dimsum',
+  name: '鲜虾布拉肠',
+  bagTitle: '鲜虾肠粉',
+  bagSubtitle: 'RICE ROLL',
+  bagStamp: '丝滑',
+  tag: '丝滑',
+  prompt: '轻推嫩滑白透肠粉卷，拌开甜酱油',
+  tip: '米粉皮软糯贴手，能微微拉出韧劲',
+  fill: 'e8c8b0',
+  mode: 'milk',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 146, radius: 52, memory: .54, flex: .96, flow: .58,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fffefe', '#f2e8dc', '#cfbfa8', '#6b3a16'],
+  innerColors: ['#fff6eb', '#f5b8a4', '#c97b63'],
+  decor: 'rice-roll',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 6
+ },
+ {
+  id: 208,
+  series: 'dimsum',
+  name: '脆皮红米肠',
+  bagTitle: '脆皮红米肠',
+  bagSubtitle: 'RED RICE ROLL',
+  bagStamp: '双感',
+  tag: '双感',
+  prompt: '揉开软糯红米外衣，捏爆内层金网脆',
+  tip: '外滑内脆双重声音，拉丝虾滑超解压',
+  fill: 'e85b6e',
+  mode: 'chicken',
+  hit: 'crisp',
+  rub: 'stretch',
+  delay: 158, radius: 50, memory: .44, flex: .82, flow: .56,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#f799a8', '#c93852', '#7a192c', '#f0c45c'],
+  innerColors: ['#ffd4b8', '#f0a854', '#9e5c1b'],
+  decor: 'rice-roll',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 11
+ },
+ {
+  id: 209,
+  series: 'dimsum',
+  name: '爆浆核桃包',
+  bagTitle: '爆浆核桃包',
+  bagSubtitle: 'WALNUT BAO',
+  bagStamp: '脆核',
+  tag: '脆核',
+  prompt: '捏开可可核桃纹酥壳，挤出醇厚奶心',
+  tip: '核桃仁碎混入香甜卡仕达流心',
+  fill: 'a87448',
+  mode: 'egg',
+  hit: 'nut',
+  rub: 'cream',
+  delay: 162, radius: 52, memory: .38, flex: .74, flow: .68,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'daifuku',
+  colors: ['#d9a679', '#8f582c', '#4f2c12', '#e8ccb0'],
+  innerColors: ['#ffe6c7', '#c48d5a', '#6b401e'],
+  decor: 'powder-sugar',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ },
+ {
+  id: 210,
+  series: 'dimsum',
+  name: '萝卜丝脆酥',
+  bagTitle: '萝卜丝酥',
+  bagSubtitle: 'TURNIP PUFF',
+  bagStamp: '起酥',
+  tag: '起酥',
+  prompt: '按碎白芝麻螺旋酥壳，揉散鲜甜馅心',
+  tip: '千层螺圈一碰就发出清脆咔嚓声',
+  fill: 'f2dfc2',
+  mode: 'spiral',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 156, radius: 48, memory: .24, flex: .52, flow: .32,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fff6db', '#e0b060', '#9c6621', '#fffbf0'],
+  innerColors: ['#fffaf0', '#e8d5b0', '#a88c60'],
+  decor: 'char-siu-puff',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 17
+ },
+ {
+  id: 211,
+  series: 'dimsum',
+  name: '桂花马蹄糕',
+  bagTitle: '桂花马蹄糕',
+  bagSubtitle: 'OSMANTHUS CAKE',
+  bagStamp: '晶冻',
+  tag: '晶冻',
+  prompt: '轻轻按压琥珀透亮糕砖，听回弹颤音',
+  tip: '冰爽马蹄冻里漂着点点金桂花蜜',
+  fill: 'e8a83c',
+  mode: 'jelly',
+  hit: 'jelly',
+  rub: 'honey',
+  delay: 138, radius: 56, memory: .22, flex: 1.18, flow: .46,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'layeredBrick',
+  colors: ['#fff3ba', '#e3a63b', '#9c6210', '#ffd452'],
+  innerColors: ['#fff7cf', '#edb54c', '#a86b14'],
+  decor: 'tiramisu',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 6
+ },
+ {
+  id: 212,
+  series: 'dimsum',
+  name: '椰汁红豆糕',
+  bagTitle: '椰汁红豆糕',
+  bagSubtitle: 'COCONUT BEAN',
+  bagStamp: '奶糯',
+  tag: '奶糯',
+  prompt: '一颗颗推拢软糯椰奶红豆方块',
+  tip: '奶白椰冻与蜜渍红豆揉成粉白花纹',
+  fill: 'e8c8c8',
+  mode: 'coconut',
+  hit: 'milk',
+  rub: 'cream',
+  delay: 150, radius: 42, memory: .48, flex: .92, flow: .34,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'layeredBrick',
+  colors: ['#ffffff', '#f2e8e4', '#cbb0ad', '#7d2838'],
+  innerColors: ['#fff5f5', '#e3b2b8', '#7d2838'],
+  decor: 'custom-brick',
+  zoneStyle: 'grid',
+  zoneCount: 9,
+  texture: 8
+ },
+ {
+  id: 213,
+  series: 'dimsum',
+  name: '蒜香蒸排骨',
+  bagTitle: '蒜香排骨',
+  bagSubtitle: 'GARLIC RIBS',
+  bagStamp: '嫩肉',
+  tag: '嫩肉',
+  prompt: '捏按滚着金蒜豆豉的软嫩小排骨',
+  tip: '油亮肉汁裹着米粉糯香越揉越润',
+  fill: 'd9a87c',
+  mode: 'cornrib',
+  hit: 'bite',
+  rub: 'squish',
+  delay: 162, radius: 48, memory: .42, flex: .72, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#f7e3c6', '#c99260', '#7a4b26', '#d6452d'],
+  innerColors: ['#ffedd6', '#d4a174', '#85532c'],
+  decor: 'wonton-bowl',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 11
+ },
+ {
+  id: 214,
+  series: 'dimsum',
+  name: '菠萝叉烧包',
+  bagTitle: '菠萝叉烧包',
+  bagSubtitle: 'PINEAPPLE BAO',
+  bagStamp: '酥顶',
+  tag: '酥顶',
+  prompt: '按扁裂纹金黄菠萝酥顶，感受慢回弹',
+  tip: '黄油酥皮碎屑落进蜜汁肉馅里',
+  fill: 'e89d3c',
+  mode: 'bun',
+  hit: 'crust',
+  rub: 'bread',
+  delay: 170, radius: 58, memory: .44, flex: .92, flow: .24,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'daifuku',
+  colors: ['#fff2ba', '#e3982b', '#8f5210', '#d4502b'],
+  innerColors: ['#ffdfb8', '#d9703c', '#822c14'],
+  decor: 'powder-sugar',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 215,
+  series: 'dimsum',
+  name: '荷叶糯米鸡',
+  bagTitle: '荷叶糯米鸡',
+  bagSubtitle: 'LOTUS RICE',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '拆开清香翡翠荷叶角，揉匀油润糯米',
+  tip: '咸蛋黄与鸡肉酱汁被糯米黏丝裹住',
+  fill: 'e8c884',
+  mode: 'rice',
+  hit: 'squish',
+  rub: 'stretch',
+  delay: 164, radius: 52, memory: .62, flex: .86, flow: .44,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#9ec27a', '#4d7a36', '#264219', '#f2cf7e'],
+  innerColors: ['#fff4d4', '#e0b868', '#966b28'],
+  decor: 'lotus-rice',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 12
+ },
+ {
+  id: 216,
+  series: 'dimsum',
+  name: '古法马拉糕',
+  bagTitle: '古法马拉糕',
+  bagSubtitle: 'MALAI CAKE',
+  bagStamp: '松软',
+  tag: '松软',
+  prompt: '深压蓬松蜂窝焦糖糕，松开慢慢鼓起',
+  tip: '红糖麦香随绵密气孔软弹呼吸',
+  fill: 'c97c36',
+  mode: 'bun',
+  hit: 'foam',
+  rub: 'bread',
+  delay: 176, radius: 62, memory: .46, flex: 1.08, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#f5cfa0', '#c97e32', '#7a4212', '#52290a'],
+  innerColors: ['#ffe4bf', '#d1883e', '#854a18'],
+  decor: 'malai-cake',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 13
+ },
+ {
+  id: 217,
+  series: 'dimsum',
+  name: '玻璃脆乳鸽',
+  bagTitle: '玻璃脆乳鸽',
+  bagSubtitle: 'CRISPY PIGEON',
+  bagStamp: '脆皮',
+  tag: '脆皮',
+  prompt: '捏破红亮琥珀脆皮，听滋啦爆汁声',
+  tip: '焦糖麦芽脆衣下藏满滚烫肉汁',
+  fill: 'c95224',
+  mode: 'chicken',
+  hit: 'crisp',
+  rub: 'juice',
+  delay: 162, radius: 52, memory: .32, flex: .58, flow: .84,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#f7b068', '#c9501c', '#6e2108', '#3d1004'],
+  innerColors: ['#ffd4a8', '#d96934', '#7a2b10'],
+  decor: 'swan-puff',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ },
+ {
+  id: 218,
+  series: 'dimsum',
+  name: '蜜糖脆蛋散',
+  bagTitle: '蜜糖蛋散',
+  bagSubtitle: 'HONEY KNOTS',
+  bagStamp: '糖衣',
+  tag: '糖衣',
+  prompt: '沿着扭花金脆面皮捏断，渗出麦芽蜜',
+  tip: '薄如蝉翼的酥片拌开黏甜琥珀糖浆',
+  fill: 'f2b438',
+  mode: 'palm',
+  hit: 'snap',
+  rub: 'honey',
+  delay: 148, radius: 48, memory: .22, flex: .46, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fff2b8', '#eda634', '#a35e0d', '#ffffff'],
+  innerColors: ['#fff7cf', '#f5be4a', '#a86712'],
+  decor: 'char-siu-puff',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 18
+ },
+ {
+  id: 219,
+  series: 'dimsum',
+  name: '鲜虾云吞碗',
+  bagTitle: '鲜虾云吞碗',
+  bagSubtitle: 'WONTON BOWL',
+  bagStamp: '高汤',
+  tag: '高汤',
+  prompt: '按动金汤里漂浮的四颗饱满大云吞',
+  tip: '丝滑高汤裹着鲜粉虾仁轻轻荡漾',
+  fill: 'f7d57e',
+  mode: 'soup',
+  hit: 'puff',
+  rub: 'slime',
+  delay: 152, radius: 52, memory: .44, flex: .92, flow: .96,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'dimsumBasket',
+  colors: ['#fff6d6', '#edd28e', '#b59045', '#5d9e44'],
+  innerColors: ['#fffbe6', '#f2cf7c', '#ba8c2f'],
+  decor: 'wonton-bowl',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 7
+ },
+ // === hotpot · 火锅串串 (part 1: 220..224) ===
+ {
+  id: 220,
+  series: 'hotpot',
+  name: '麻辣牛油锅底',
+  bagTitle: '牛油锅底',
+  bagSubtitle: 'SPICY TALLOW',
+  bagStamp: '厚蜡',
+  tag: '厚蜡',
+  prompt: '掰开红亮厚实牛油砖，揉化香辣红油',
+  tip: '花椒红椒碎随着滚烫油浪翻滚',
+  fill: 'c92418',
+  mode: 'bar',
+  hit: 'wax',
+  rub: 'slime',
+  delay: 162, radius: 50, memory: .48, flex: .56, flow: .68,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#ff6e42', '#bd2014', '#5c0c08', '#f5b82e'],
+  innerColors: ['#ff8854', '#c92418', '#660f09'],
+  decor: 'hotpot-brick',
+  zoneStyle: 'grid',
+  zoneCount: 6,
+  texture: 15
+ },
+ {
+  id: 221,
+  series: 'hotpot',
+  name: '脆嫩黑毛肚',
+  bagTitle: '脆嫩毛肚',
+  bagSubtitle: 'CRISPY TRIPE',
+  bagStamp: '爽脆',
+  tag: '爽脆',
+  prompt: '顺着波浪突起揉捏爽脆毛肚片',
+  tip: '红油脆毛刺咔嚓作响，弹韧不粘手',
+  fill: '8c4a2e',
+  mode: 'root',
+  hit: 'bite',
+  rub: 'squish',
+  delay: 150, radius: 44, memory: .26, flex: .64, flow: .34,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#c49b7c', '#694332', '#2e1a12', '#d6281c'],
+  innerColors: ['#e3b896', '#945435', '#472416'],
+  decor: 'crispy-tripe',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 222,
+  series: 'hotpot',
+  name: '爆汁撒尿牛丸',
+  bagTitle: '爆汁牛丸',
+  bagSubtitle: 'BEEF BALLS',
+  bagStamp: '爆汁',
+  tag: '爆汁',
+  prompt: '沿着竹签一颗颗捏爆弹牙大牛丸',
+  tip: 'Q弹肉壳炸裂，飙出滚烫牛肉高汤',
+  fill: 'c45b2b',
+  mode: 'tanghulu',
+  hit: 'pop',
+  rub: 'juice',
+  delay: 146, radius: 48, memory: .36, flex: .88, flow: .94,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#d9a082', '#94583c', '#4a2618', '#e63922'],
+  innerColors: ['#ffbfa0', '#c45b2b', '#692910'],
+  decor: 'meatball-skewer',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 10
+ },
+ {
+  id: 223,
+  series: 'hotpot',
+  name: '拉丝芝士年糕',
+  bagTitle: '芝士年糕',
+  bagSubtitle: 'CHEESE CAKE',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '拉开软糯年糕卷，拉出金黄芝士长丝',
+  tip: '越扯越长，奶香芝士混合微辣红油',
+  fill: 'ffd84d',
+  mode: 'cake',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 160, radius: 52, memory: .76, flex: 1.04, flow: .26,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fffef5', '#f2e0b6', '#cca052', '#d6361c'],
+  innerColors: ['#fff9bd', '#ffd84d', '#c98812'],
+  decor: 'ring-roll',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 8
+ },
+ {
+  id: 224,
+  series: 'hotpot',
+  name: '手撕蟹柳棒',
+  bagTitle: '手撕蟹柳',
+  bagSubtitle: 'CRAB STICKS',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '撕开红白相间的鲜甜蟹柳纤维卷',
+  tip: '丝丝分明揉成团，嫩滑弹牙超顺手',
+  fill: 'ff7a6b',
+  mode: 'sticks',
+  hit: 'peel',
+  rub: 'stretch',
+  delay: 148, radius: 46, memory: .56, flex: .88, flow: .32,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#ffffff', '#ff705c', '#c92e1e', '#f2ded8'],
+  innerColors: ['#fff5f2', '#ff8b78', '#c43e2d'],
+  decor: 'ring-roll',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 9
+ }
+]);
+
+// 25 extra squishies: hotpot part 2 (火锅串串, 225..239) & western part 1 (西餐披萨, 240..249).
+registerExtraItems([
+ // === hotpot · 火锅串串 (part 2: 225..239) ===
+ {
+  id: 225,
+  series: 'hotpot',
+  name: '黄金响铃卷',
+  bagTitle: '黄金响铃卷',
+  bagSubtitle: 'RING ROLLS',
+  bagStamp: '酥脆',
+  tag: '酥脆',
+  prompt: '捏扁层层油炸豆皮卷，听咔嚓炸响',
+  tip: '吸满鲜浓汤汁的薄脆豆皮揉散超爽',
+  fill: 'f2c152',
+  mode: 'lotus',
+  hit: 'crisp',
+  rub: 'crumb',
+  delay: 152, radius: 48, memory: .2, flex: .46, flow: .32,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fff2ba', '#e8aa38', '#a36410', '#d9451e'],
+  innerColors: ['#fff7cf', '#f2c152', '#ad6c12'],
+  decor: 'ring-roll',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 18
+ },
+ {
+  id: 226,
+  series: 'hotpot',
+  name: '冰鲜嫩鸭血',
+  bagTitle: '嫩滑鸭血',
+  bagSubtitle: 'DUCK BLOOD',
+  bagStamp: '果冻',
+  tag: '果冻',
+  prompt: '轻颤滑溜暗红嫩鸭血，按压弹回来',
+  tip: 'Q弹水润如嫩布丁，拌开麻辣油光',
+  fill: '852024',
+  mode: 'jelly',
+  hit: 'jelly',
+  rub: 'slime',
+  delay: 136, radius: 56, memory: .22, flex: 1.22, flow: .62,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#cc4b4f', '#7d191e', '#3d090b', '#e66c2c'],
+  innerColors: ['#e0696d', '#852024', '#400b0e'],
+  decor: 'hotpot-brick',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 6
+ },
+ {
+  id: 227,
+  series: 'hotpot',
+  name: '雪花肥牛卷',
+  bagTitle: '雪花肥牛卷',
+  bagSubtitle: 'BEEF ROLLS',
+  bagStamp: '奶肉',
+  tag: '奶肉',
+  prompt: '揉按大理石雪花肥牛卷，拉出柔嫩脂香',
+  tip: '粉红牛肉与乳白油花交叠卷起超治愈',
+  fill: 'd96666',
+  mode: 'milk',
+  hit: 'squish',
+  rub: 'stretch',
+  delay: 152, radius: 50, memory: .54, flex: .88, flow: .38,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fff2ee', '#db5c5c', '#821c1c', '#f5e4da'],
+  innerColors: ['#ffe6e3', '#d96666', '#8a2525'],
+  decor: 'beef-roll',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 9
+ },
+ {
+  id: 228,
+  series: 'hotpot',
+  name: '卤汁鹌鹑蛋串',
+  bagTitle: '鹌鹑蛋串',
+  bagSubtitle: 'QUAIL EGGS',
+  bagStamp: '流心',
+  tag: '流心',
+  prompt: '敲破竹签上的卤蛋壳，挤出嫩黄蛋芯',
+  tip: '一颗接一颗爆开卤香浓郁的溏心蛋',
+  fill: 'f7bf40',
+  mode: 'tanghulu',
+  hit: 'shell',
+  rub: 'yolk',
+  delay: 148, radius: 46, memory: .34, flex: .64, flow: .86,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#e8c391', '#9c6334', '#522e14', '#f7cf54'],
+  innerColors: ['#fff4bd', '#f7bf40', '#b56d10'],
+  decor: 'meatball-skewer',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 11
+ },
+ {
+  id: 229,
+  series: 'hotpot',
+  name: '脆爽响贡菜',
+  bagTitle: '脆爽贡菜',
+  bagSubtitle: 'DRIED LETTUCE',
+  bagStamp: '清脆',
+  tag: '清脆',
+  prompt: '按折碧绿爽脆贡菜条，听清脆咔嚓音',
+  tip: '像嚼海蜇一样吱嘎脆爽的翡翠长条',
+  fill: '7cc452',
+  mode: 'root',
+  hit: 'snap',
+  rub: 'crumb',
+  delay: 146, radius: 42, memory: .18, flex: .48, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#d4f5a6', '#72bd48', '#336b1c', '#d94524'],
+  innerColors: ['#e8ffd4', '#7cc452', '#397320'],
+  decor: 'crispy-tripe',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 14
+ },
+ {
+  id: 230,
+  series: 'hotpot',
+  name: '手打鲜虾滑',
+  bagTitle: '手打虾滑',
+  bagSubtitle: 'SHRIMP PASTE',
+  bagStamp: 'Q弹',
+  tag: 'Q弹',
+  prompt: '把粉白晶亮的手打虾滑揉得弹润透光',
+  tip: '颗颗鲜虾粒在滑溜泥里滚来滚去',
+  fill: 'ff9e94',
+  mode: 'curd',
+  hit: 'squish',
+  rub: 'slime',
+  delay: 144, radius: 50, memory: .48, flex: .98, flow: .74,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fff2ef', '#ff968a', '#c94c42', '#ffbc42'],
+  innerColors: ['#ffe6e3', '#ff9e94', '#c95248'],
+  decor: 'ring-roll',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 231,
+  series: 'hotpot',
+  name: '红糖脆糍粑',
+  bagTitle: '红糖糍粑',
+  bagSubtitle: 'SUGAR CIBA',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '掰开金黄脆壳糍粑条，蘸满浓稠红糖',
+  tip: '滚烫糯米芯蘸着黄豆粉越拉越长',
+  fill: 'd98d36',
+  mode: 'potato',
+  hit: 'crisp',
+  rub: 'syrup',
+  delay: 158, radius: 48, memory: .42, flex: .78, flow: .58,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fff2c4', '#e09d38', '#8f5212', '#52220a'],
+  innerColors: ['#fff9e6', '#e8aa4d', '#733510'],
+  decor: 'fried-pork',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 15
+ },
+ {
+  id: 232,
+  series: 'hotpot',
+  name: '辣油宽粉卷',
+  bagTitle: '辣油宽粉',
+  bagSubtitle: 'WIDE NOODLE',
+  bagStamp: '软糯',
+  tag: '软糯',
+  prompt: '拉开晶透挂满红油的宽粉卷',
+  tip: '滑溜溜的宽粉在指间弹来弹去',
+  fill: 'e85b38',
+  mode: 'cake',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 154, radius: 52, memory: .72, flex: 1.02, flow: .48,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fff7eb', '#e8ccb0', '#b54c24', '#d6281c'],
+  innerColors: ['#ffe6c7', '#e86a42', '#942412'],
+  decor: 'beef-roll',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 8
+ },
+ {
+  id: 233,
+  series: 'hotpot',
+  name: '椒麻小酥肉',
+  bagTitle: '椒麻小酥肉',
+  bagSubtitle: 'CRISPY PORK',
+  bagStamp: '咔嚓',
+  tag: '咔嚓',
+  prompt: '搓揉撒满花椒海椒面的金黄小酥肉',
+  tip: '外皮酥脆粒粒掉渣，内里嫩肉多汁',
+  fill: 'e09d3e',
+  mode: 'chicken',
+  hit: 'crisp',
+  rub: 'crumb',
+  delay: 156, radius: 48, memory: .26, flex: .52, flow: .44,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fff0b8', '#de9228', '#8a4a0c', '#c92e1a'],
+  innerColors: ['#ffe6b8', '#e09d3e', '#945314'],
+  decor: 'fried-pork',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 18
+ },
+ {
+  id: 234,
+  series: 'hotpot',
+  name: '爆汁嫩香菇',
+  bagTitle: '爆汁香菇',
+  bagSubtitle: 'JUICY SHITAKE',
+  bagStamp: '爆汁',
+  tag: '爆汁',
+  prompt: '捏开十字花刀香菇伞，挤出鲜美菌汁',
+  tip: '吸饱红汤的蘑菇肉垫一按就飙汁',
+  fill: 'c9925c',
+  mode: 'berries',
+  hit: 'puff',
+  rub: 'juice',
+  delay: 150, radius: 46, memory: .36, flex: .78, flow: .98,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#dec09a', '#8c5a32', '#472812', '#f7ebd4'],
+  innerColors: ['#f7e3c6', '#c9925c', '#6e421d'],
+  decor: 'meatball-skewer',
+  zoneStyle: 'cluster',
+  zoneCount: 3,
+  texture: 12
+ },
+ {
+  id: 235,
+  series: 'hotpot',
+  name: '蒜蓉烤生蚝',
+  bagTitle: '蒜蓉生蚝',
+  bagSubtitle: 'GARLIC OYSTER',
+  bagStamp: '鲜汁',
+  tag: '鲜汁',
+  prompt: '沿着皱褶蚝壳按开肥美蒜蓉蚝肉',
+  tip: '金蒜红椒油混入奶滑海鲜汁液',
+  fill: 'f2d684',
+  mode: 'scallop',
+  hit: 'shell',
+  rub: 'juice',
+  delay: 162, radius: 46, memory: .32, flex: .56, flow: .86,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#e0dcd4', '#9e968c', '#524b44', '#f2b82b'],
+  innerColors: ['#fffbe6', '#f2d684', '#a87d28'],
+  decor: 'oyster-garlic',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 14
+ },
+ {
+  id: 236,
+  series: 'hotpot',
+  name: '孜然烤羊排',
+  bagTitle: '孜然羊排',
+  bagSubtitle: 'LAMB RIBS',
+  bagStamp: '焦香',
+  tag: '焦香',
+  prompt: '撕捏焦脆孜然羊排边角，挤出肉油香',
+  tip: '烤得焦酥的肋骨皮配嫩滑肉汁',
+  fill: 'b85b2c',
+  mode: 'cornrib',
+  hit: 'bite',
+  rub: 'squish',
+  delay: 164, radius: 48, memory: .4, flex: .64, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#e8a66e', '#9e4b22', '#4f200b', '#f2c14e'],
+  innerColors: ['#f7c294', '#b85b2c', '#61250e'],
+  decor: 'fried-pork',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 237,
+  series: 'hotpot',
+  name: '锡纸金针菇',
+  bagTitle: '锡纸金针菇',
+  bagSubtitle: 'ENOKI FOIL',
+  bagStamp: '滑溜',
+  tag: '滑溜',
+  prompt: '按动泡在红椒蒜汤里的嫩金针菇',
+  tip: '滑溜鲜汤裹着爽脆菌丝吱嘎作响',
+  fill: 'f5c85c',
+  mode: 'soup',
+  hit: 'squish',
+  rub: 'juice',
+  delay: 150, radius: 52, memory: .36, flex: .82, flow: .96,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#fffef2', '#e8d9a8', '#b89b52', '#e63c24'],
+  innerColors: ['#fff8d6', '#f5c85c', '#ad7218'],
+  decor: 'crispy-tripe',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 10
+ },
+ {
+  id: 238,
+  series: 'hotpot',
+  name: '脆皮冒烤鸭',
+  bagTitle: '脆皮冒烤鸭',
+  bagSubtitle: 'ROAST DUCK',
+  bagStamp: '脆皮',
+  tag: '脆皮',
+  prompt: '按裂红亮烤鸭脆皮，浸满麻辣冒菜汤',
+  tip: '喀嚓脆皮融进琥珀甜辣红油里',
+  fill: 'bd3d1e',
+  mode: 'chicken',
+  hit: 'crisp',
+  rub: 'syrup',
+  delay: 160, radius: 50, memory: .34, flex: .58, flow: .82,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#f29952', '#b83c18', '#5e1808', '#ffcf4d'],
+  innerColors: ['#ffc285', '#bd3d1e', '#691b0a'],
+  decor: 'hotpot-brick',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ },
+ {
+  id: 239,
+  series: 'hotpot',
+  name: '虎皮辣卤鸡爪',
+  bagTitle: '辣卤鸡爪',
+  bagSubtitle: 'SPICY FEET',
+  bagStamp: '软糯',
+  tag: '软糯',
+  prompt: '轻按琥珀虎皮胶质，挤出浓辣卤汁',
+  tip: 'Q弹软糯脱骨口感，越捏越油润',
+  fill: 'c45224',
+  mode: 'jelly',
+  hit: 'jelly',
+  rub: 'syrup',
+  delay: 146, radius: 50, memory: .44, flex: .94, flow: .72,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'hotpotDish',
+  colors: ['#f5a264', '#bd4e1e', '#612108', '#d92818'],
+  innerColors: ['#ffc48c', '#c45224', '#6b220a'],
+  decor: 'oyster-garlic',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 11
+ },
+ // === western · 西餐披萨 (part 1: 240..249) ===
+ {
+  id: 240,
+  series: 'western',
+  name: '拉丝芝士披萨',
+  bagTitle: '芝士披萨',
+  bagSubtitle: 'CHEESE PIZZA',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '扯动尖角酥脆披萨，拉出滚烫芝士丝',
+  tip: '红椒腊肠片陷进金黄浓香拉丝奶酪',
+  fill: 'ffc436',
+  mode: 'taro',
+  hit: 'crust',
+  rub: 'stretch',
+  delay: 156, radius: 54, memory: .68, flex: .98, flow: .44,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff2ba', '#f5b833', '#b86814', '#bd281e'],
+  innerColors: ['#fff7cf', '#ffc436', '#c97810'],
+  decor: 'pizza-slice',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 12
+ },
+ {
+  id: 241,
+  series: 'western',
+  name: '双层牛肉汉堡',
+  bagTitle: '双层汉堡',
+  bagSubtitle: 'DOUBLE BURGER',
+  bagStamp: '厚实',
+  tag: '厚实',
+  prompt: '用力压扁芝麻布里欧汉堡，松手慢回弹',
+  tip: '融化车打芝士与双层肉饼挤出肉香',
+  fill: 'f2a82e',
+  mode: 'bun',
+  hit: 'foam',
+  rub: 'bread',
+  delay: 168, radius: 62, memory: .48, flex: 1.04, flow: .26,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#ffdf99', '#d98c2b', '#80450d', '#5e2c18'],
+  innerColors: ['#ffe6a8', '#f2a82e', '#9c5210'],
+  decor: 'burger-stack',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 13
+ },
+ {
+  id: 242,
+  series: 'western',
+  name: '奶油蘑菇意面',
+  bagTitle: '奶油意面',
+  bagSubtitle: 'CREAM PASTA',
+  bagStamp: '奶酱',
+  tag: '奶酱',
+  prompt: '揉转奶白浓稠意面卷，裹满蘑菇白酱',
+  tip: '滑润芝士白酱随面条漩涡慢慢推开',
+  fill: 'f7e8c4',
+  mode: 'curd',
+  hit: 'squish',
+  rub: 'cream',
+  delay: 150, radius: 52, memory: .56, flex: .88, flow: .62,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fffef5', '#f0dc9e', '#b89448', '#785a3a'],
+  innerColors: ['#fffdf5', '#f7e8c4', '#ba9f68'],
+  decor: 'pasta-nest',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 9
+ },
+ {
+  id: 243,
+  series: 'western',
+  name: '惠灵顿牛排酥',
+  bagTitle: '惠灵顿牛排',
+  bagSubtitle: 'BEEF WELLINGTON',
+  bagStamp: '酥皮',
+  tag: '酥皮',
+  prompt: '捏碎菱格黄油酥皮，露出粉嫩菲力芯',
+  tip: '千层酥屑混入黑松露蘑菇酱超醇厚',
+  fill: 'b84c4c',
+  mode: 'lotus',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 162, radius: 50, memory: .24, flex: .52, flow: .28,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff0b8', '#de9c38', '#8a5010', '#9c3232'],
+  innerColors: ['#f2a8a8', '#b84c4c', '#611c1c'],
+  decor: 'wellington',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 17
+ },
+ {
+  id: 244,
+  series: 'western',
+  name: '芝士焗大龙虾',
+  bagTitle: '芝士焗龙虾',
+  bagSubtitle: 'BAKED LOBSTER',
+  bagStamp: '焦脆',
+  tag: '焦脆',
+  prompt: '按破红亮龙虾硬壳，挤出焦香焗芝士',
+  tip: '脆壳碎开后虾肉奶酱拉出诱人金丝',
+  fill: 'f5b53d',
+  mode: 'crab',
+  hit: 'carapace',
+  rub: 'cream',
+  delay: 168, radius: 48, memory: .36, flex: .56, flow: .62,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#ff884d', '#cf381b', '#6e160a', '#ffd452'],
+  innerColors: ['#fff4bd', '#f5b53d', '#b56e12'],
+  decor: 'lobster-bake',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ },
+ {
+  id: 245,
+  series: 'western',
+  name: '蒜香黄油法棍',
+  bagTitle: '蒜香法棍',
+  bagSubtitle: 'GARLIC BAGUETTE',
+  bagStamp: '硬脆',
+  tag: '硬脆',
+  prompt: '沿着斜切法棍刀口按裂脆皮听咔嚓',
+  tip: '欧芹蒜泥黄油浸润蜂窝软面包芯',
+  fill: 'f2d16b',
+  mode: 'icing',
+  hit: 'crust',
+  rub: 'crumb',
+  delay: 160, radius: 46, memory: .3, flex: .54, flow: .24,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#ffebb8', '#d99838', '#854e12', '#528f2e'],
+  innerColors: ['#fffbe6', '#f2d16b', '#b08628'],
+  decor: 'baguette',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 17
+ },
+ {
+  id: 246,
+  series: 'western',
+  name: '爆浆脆鸡块盒',
+  bagTitle: '爆浆鸡块盒',
+  bagSubtitle: 'CRISPY NUGGETS',
+  bagStamp: '咔嚓',
+  tag: '咔嚓',
+  prompt: '逐块捏爆黄金脆鸡块，蘸满蜂蜜芥末',
+  tip: '喀嚓薄皮碎屑裹入浓郁奶黄蛋黄酱',
+  fill: 'f5c242',
+  mode: 'chicken',
+  hit: 'crisp',
+  rub: 'cream',
+  delay: 156, radius: 48, memory: .28, flex: .54, flow: .62,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff2b8', '#e39e2b', '#945610', '#d63624'],
+  innerColors: ['#fff7cf', '#f5c242', '#b57b14'],
+  decor: 'onion-tower',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 17
+ },
+ {
+  id: 247,
+  series: 'western',
+  name: '培根嫩蛋可丽',
+  bagTitle: '培根蛋可丽',
+  bagSubtitle: 'BACON CREPE',
+  bagStamp: '爆蛋',
+  tag: '爆蛋',
+  prompt: '轻按折角薄饼袋，破开金黄太阳蛋黄',
+  tip: '焦香培根碎混入绵滑流心蛋液里',
+  fill: 'ffba24',
+  mode: 'fried',
+  hit: 'puff',
+  rub: 'yolk',
+  delay: 152, radius: 50, memory: .36, flex: .68, flow: .94,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#ffedba', '#dba44d', '#8c5a18', '#b83c2b'],
+  innerColors: ['#fff4bd', '#ffba24', '#c96f0a'],
+  decor: 'taco-shell',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 11
+ },
+ {
+  id: 248,
+  series: 'western',
+  name: '番茄肉酱千层',
+  bagTitle: '肉酱千层面',
+  bagSubtitle: 'BEEF LASAGNA',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '揉开焦香芝士顶层，挤出酸甜番茄肉酱',
+  tip: '一层白酱一层红酱揉出大理石纹',
+  fill: 'd94832',
+  mode: 'taro',
+  hit: 'squish',
+  rub: 'slime',
+  delay: 156, radius: 54, memory: .56, flex: .88, flow: .68,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#ffdf8c', '#d95032', '#7d1e12', '#f7e6b0'],
+  innerColors: ['#ffbfa0', '#d94832', '#821c10'],
+  decor: 'wellington',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 11
+ },
+ {
+  id: 249,
+  series: 'western',
+  name: '脆洋葱圈塔',
+  bagTitle: '脆洋葱圈塔',
+  bagSubtitle: 'ONION RINGS',
+  bagStamp: '纯脆',
+  tag: '纯脆',
+  prompt: '从顶层往下按碎酥炸金黄洋葱圈',
+  tip: '细密面包糠脆皮听起来咔嚓连连',
+  fill: 'e8aa3d',
+  mode: 'palm',
+  hit: 'crisp',
+  rub: 'crumb',
+  delay: 150, radius: 46, memory: .18, flex: .44, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff2b8', '#e3a234', '#945a10', '#d63a24'],
+  innerColors: ['#fff7d4', '#e8aa3d', '#9e6212'],
+  decor: 'onion-tower',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 18
+ }
+]);
+
+// 25 extra squishies: western part 2 (西餐披萨, 250..259) & chinesesweet part 1 (中式酥点, 260..274).
+registerExtraItems([
+ // === western · 西餐披萨 (part 2: 250..259) ===
+ {
+  id: 250,
+  series: 'western',
+  name: '墨西哥玉米脆',
+  bagTitle: '墨西哥玉米脆',
+  bagSubtitle: 'NACHO CHIPS',
+  bagStamp: '纯脆',
+  tag: '纯脆',
+  prompt: '抓捏三角玉米脆片，拌进芝士莎莎酱',
+  tip: '每片都清脆断响，碎屑裹上红绿果酱',
+  fill: 'e6b532',
+  mode: 'root',
+  hit: 'snap',
+  rub: 'crumb',
+  delay: 146, radius: 44, memory: .18, flex: .42, flow: .2,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff5bd', '#edb434', '#a36810', '#d63a24'],
+  innerColors: ['#fff8cc', '#e6b532', '#9e6c12'],
+  decor: 'onion-tower',
+  zoneStyle: 'cluster',
+  zoneCount: 6,
+  texture: 18
+ },
+ {
+  id: 251,
+  series: 'western',
+  name: '芝士焗通心粉',
+  bagTitle: '芝士通心粉',
+  bagSubtitle: 'MAC N CHEESE',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '按动软绵车打奶酪焗通心粉拉丝',
+  tip: '金黄芝士酱拉出丝滑光泽超治愈',
+  fill: 'ffbc29',
+  mode: 'curd',
+  hit: 'squish',
+  rub: 'stretch',
+  delay: 152, radius: 52, memory: .62, flex: .94, flow: .62,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff2ba', '#f5b52b', '#b56e0e', '#8c4c0a'],
+  innerColors: ['#fff7cf', '#ffbc29', '#bf720e'],
+  decor: 'pasta-nest',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 10
+ },
+ {
+  id: 252,
+  series: 'western',
+  name: '蜜汁烤猪肋排',
+  bagTitle: '蜜汁猪肋排',
+  bagSubtitle: 'BBQ RIBS',
+  bagStamp: '焦香',
+  tag: '焦香',
+  prompt: '揉按刷满亮泽烟熏蜜汁的烤肋排',
+  tip: '焦糖烧烤酱混合嫩滑肉汁超解压',
+  fill: 'b03c1e',
+  mode: 'cornrib',
+  hit: 'bite',
+  rub: 'syrup',
+  delay: 164, radius: 48, memory: .38, flex: .64, flow: .68,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#e6885c', '#9e3218', '#4a1408', '#ffcf61'],
+  innerColors: ['#ffbfa0', '#b03c1e', '#5e1a0a'],
+  decor: 'lobster-bake',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 14
+ },
+ {
+  id: 253,
+  series: 'western',
+  name: '鱼子酱脆吐司',
+  bagTitle: '鱼子酱吐司',
+  bagSubtitle: 'CAVIAR TOAST',
+  bagStamp: '爆珠',
+  tag: '爆珠',
+  prompt: '逐颗按爆油亮黑金鱼子酱，压脆吐司边',
+  tip: '连爆鱼子配奶白酸奶油超有层次',
+  fill: '4f4c61',
+  mode: 'ikura',
+  hit: 'pop',
+  rub: 'crumb',
+  delay: 124, radius: 38, memory: .24, flex: .54, flow: .58,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'westernPlate',
+  colors: ['#ffebbd', '#cf9342', '#7d4d16', '#262436'],
+  innerColors: ['#fffaf0', '#b8b4cc', '#3b374d'],
+  decor: 'baguette',
+  zoneStyle: 'pearls',
+  zoneCount: 14,
+  texture: 15
+ },
+ {
+  id: 254,
+  series: 'western',
+  name: '奶油龙虾浓汤',
+  bagTitle: '龙虾浓汤',
+  bagSubtitle: 'LOBSTER BISQUE',
+  bagStamp: '丝滑',
+  tag: '丝滑',
+  prompt: '划开奶白螺旋拉花，推动橘红龙虾浓汤',
+  tip: '丝绸般醇厚奶油浓汤轻轻打转晕开',
+  fill: 'e87b42',
+  mode: 'soup',
+  hit: 'milk',
+  rub: 'slime',
+  delay: 152, radius: 56, memory: .48, flex: .92, flow: .98,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'tartBowl',
+  colors: ['#ffcfab', '#e6753d', '#9e3a16', '#fffaf0'],
+  innerColors: ['#ffe6cf', '#e87b42', '#a84218'],
+  decor: 'mango-milk',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ {
+  id: 255,
+  series: 'western',
+  name: '培根芝士贝果',
+  bagTitle: '培根贝果',
+  bagSubtitle: 'CHEESE BAGEL',
+  bagStamp: '嚼劲',
+  tag: '嚼劲',
+  prompt: '按压烘烤芝麻贝果环，挤出厚涂芝士',
+  tip: '焦香有嚼劲的面圈压扁还会慢慢回弹',
+  fill: 'ffd873',
+  mode: 'icing',
+  hit: 'crust',
+  rub: 'bread',
+  delay: 168, radius: 48, memory: .44, flex: .72, flow: .28,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#ffdf99', '#c97e2c', '#733e0e', '#f5b82e'],
+  innerColors: ['#fff4cc', '#ffd873', '#bd8622'],
+  decor: 'bagel-melt',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 14
+ },
+ {
+  id: 256,
+  series: 'western',
+  name: '黄金炸鱼薯块',
+  bagTitle: '炸鱼薯块',
+  bagSubtitle: 'FISH N CHIPS',
+  bagStamp: '咔嚓',
+  tag: '咔嚓',
+  prompt: '按裂酥脆金黄鱼排块，拌开塔塔酱',
+  tip: '喀嚓麦芽脆衣露出白嫩蒜香鱼肉',
+  fill: 'e8b048',
+  mode: 'chicken',
+  hit: 'crisp',
+  rub: 'crumb',
+  delay: 156, radius: 48, memory: .24, flex: .48, flow: .34,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff2ba', '#e3a534', '#945c10', '#fffaf0'],
+  innerColors: ['#fffbe6', '#e8b048', '#a36b14'],
+  decor: 'onion-tower',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 17
+ },
+ {
+  id: 257,
+  series: 'western',
+  name: '脆壳牛肉塔可',
+  bagTitle: '牛肉塔可',
+  bagSubtitle: 'BEEF TACO',
+  bagStamp: '脆壳',
+  tag: '脆壳',
+  prompt: '双手向中间捏碎黄金弯壳玉米塔可',
+  tip: '牛油果绿泥与酸甜番茄酱揉出彩纹',
+  fill: '85b842',
+  mode: 'palm',
+  hit: 'snap',
+  rub: 'crumb',
+  delay: 150, radius: 48, memory: .22, flex: .48, flow: .36,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#fff2b8', '#e6a82e', '#945c0c', '#69a632'],
+  innerColors: ['#d4ed9d', '#85b842', '#4c731c'],
+  decor: 'taco-shell',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 258,
+  series: 'western',
+  name: '热压帕尼尼',
+  bagTitle: '热压帕尼尼',
+  bagSubtitle: 'GRILLED PANINI',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '压扁烤出焦痕的帕尼尼，拉开芝士丝',
+  tip: '脆边欧包挟着热熔火腿与牵丝奶酪',
+  fill: 'f5c852',
+  mode: 'taro',
+  hit: 'crust',
+  rub: 'stretch',
+  delay: 158, radius: 52, memory: .62, flex: .88, flow: .36,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#ffe8ad', '#d18e36', '#7a4510', '#542c0a'],
+  innerColors: ['#fff4bd', '#f5c852', '#b57c18'],
+  decor: 'baguette',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ },
+ {
+  id: 259,
+  series: 'western',
+  name: '蒜香黄油蜗牛',
+  bagTitle: '蒜香蜗牛',
+  bagSubtitle: 'ESCARGOT BAKE',
+  bagStamp: '脆壳',
+  tag: '脆壳',
+  prompt: '轻敲香草黄油烤蜗牛壳，涌出翠绿蒜油',
+  tip: '欧芹大蒜黄油光泽诱人，香气十足',
+  fill: '7cb548',
+  mode: 'scallop',
+  hit: 'shell',
+  rub: 'cream',
+  delay: 158, radius: 46, memory: .32, flex: .56, flow: .68,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'westernPlate',
+  colors: ['#e8d4b0', '#a8845c', '#543c24', '#5fa630'],
+  innerColors: ['#d9f7b0', '#7cb548', '#3c6e1c'],
+  decor: 'pasta-nest',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 13
+ },
+ // === chinesesweet · 中式酥点 (part 1: 260..274) ===
+ {
+  id: 260,
+  series: 'chinesesweet',
+  name: '双黄莲蓉月饼',
+  bagTitle: '双黄月饼',
+  bagSubtitle: 'LOTUS MOONCAKE',
+  bagStamp: '流心',
+  tag: '流心',
+  prompt: '按开雕花油亮月饼皮，挤出起沙双蛋黄',
+  tip: '绵密湘莲蓉裹着两颗金红咸蛋黄油',
+  fill: 'e8a832',
+  mode: 'egg',
+  hit: 'crust',
+  rub: 'yolk',
+  delay: 166, radius: 52, memory: .44, flex: .64, flow: .68,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#f5cfa0', '#c47528', '#6b360e', '#f5b82e'],
+  innerColors: ['#fff2ba', '#e8a832', '#9e5c0c'],
+  decor: 'mooncake',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 14
+ },
+ {
+  id: 261,
+  series: 'chinesesweet',
+  name: '冰皮流心月饼',
+  bagTitle: '冰皮月饼',
+  bagSubtitle: 'SNOW MOONCAKE',
+  bagStamp: '糯脆',
+  tag: '糯脆',
+  prompt: '轻捏半透冰凉雪皮，挤出奶黄白心',
+  tip: '软糯弹润如大福，凉丝丝还会爆浆',
+  fill: 'ffdf99',
+  mode: 'egg',
+  hit: 'mochi',
+  rub: 'cream',
+  delay: 148, radius: 52, memory: .52, flex: .98, flow: .72,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffffff', '#e8f0fa', '#b5c7e0', '#f7c552'],
+  innerColors: ['#fffbe6', '#ffdf99', '#cc9638'],
+  decor: 'snow-mooncake',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 262,
+  series: 'chinesesweet',
+  name: '鲜花玫瑰饼',
+  bagTitle: '鲜花玫瑰饼',
+  bagSubtitle: 'ROSE PASTRY',
+  bagStamp: '酥皮',
+  tag: '酥皮',
+  prompt: '搓开层层白玉酥皮，挤出蜜渍玫瑰酱',
+  tip: '花瓣碎混着琥珀蜂蜜在手里慢慢晕开',
+  fill: 'b8385c',
+  mode: 'lotus',
+  hit: 'flake',
+  rub: 'honey',
+  delay: 156, radius: 48, memory: .24, flex: .52, flow: .48,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#fffaf5', '#f5cedb', '#c97896', '#a8284a'],
+  innerColors: ['#ffbfd0', '#b8385c', '#6e162e'],
+  decor: 'blossom-pastry',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 263,
+  series: 'chinesesweet',
+  name: '银丝龙须糖',
+  bagTitle: '银丝龙须糖',
+  bagSubtitle: 'DRAGON CANDY',
+  bagStamp: '拉丝',
+  tag: '拉丝',
+  prompt: '轻轻捏扁万缕白玉糖丝，拉出细密甜丝',
+  tip: '裹着芝麻花生碎酥得入口即化',
+  fill: 'fff2d6',
+  mode: 'taro',
+  hit: 'flake',
+  rub: 'stretch',
+  delay: 146, radius: 52, memory: .68, flex: .96, flow: .24,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffffff', '#f5ebd6', '#cfbfa0', '#b88c5c'],
+  innerColors: ['#fffef7', '#f0dec0', '#a88454'],
+  decor: 'dragon-candy',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 14
+ },
+ {
+  id: 264,
+  series: 'chinesesweet',
+  name: '冰沙绿豆糕',
+  bagTitle: '冰沙绿豆糕',
+  bagSubtitle: 'MUNG BEAN CAKE',
+  bagStamp: '沙酥',
+  tag: '沙酥',
+  prompt: '轻轻压碎清凉印花绿豆砖，揉成细腻泥',
+  tip: '薄荷冰沙般绵密细腻，指尖留清香',
+  fill: 'c4cf84',
+  mode: 'mint',
+  hit: 'crumb',
+  rub: 'cream',
+  delay: 148, radius: 50, memory: .48, flex: .48, flow: .22,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#f5f7cf', '#c4cf7c', '#7f8c3e', '#525e22'],
+  innerColors: ['#f8fad9', '#c4cf84', '#7a873c'],
+  decor: 'mung-cake',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 13
+ },
+ {
+  id: 265,
+  series: 'chinesesweet',
+  name: '枣泥核桃酥',
+  bagTitle: '枣泥核桃酥',
+  bagSubtitle: 'DATE WALNUT',
+  bagStamp: '脆核',
+  tag: '脆核',
+  prompt: '按破琥珀酥皮饼，搓开绵密红枣核桃',
+  tip: '坚果咔嚓碎掉，红枣泥温润醇厚',
+  fill: '783428',
+  mode: 'nuts',
+  hit: 'nut',
+  rub: 'crumb',
+  delay: 162, radius: 48, memory: .22, flex: .46, flow: .22,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#f5d6a8', '#bd7d3e', '#693c14', '#5c2418'],
+  innerColors: ['#c97b68', '#783428', '#3d150e'],
+  decor: 'mooncake',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 17
+ },
+ {
+  id: 266,
+  series: 'chinesesweet',
+  name: '粉嫩桃花酥',
+  bagTitle: '粉嫩桃花酥',
+  bagSubtitle: 'PEACH BLOSSOM',
+  bagStamp: '起酥',
+  tag: '起酥',
+  prompt: '捏开五瓣粉白桃花酥皮，掉落细腻酥屑',
+  tip: '花芯点缀金桂芝麻，豆沙内馅软甜',
+  fill: 'f294b0',
+  mode: 'lotus',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 152, radius: 48, memory: .24, flex: .54, flow: .28,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#fff7fa', '#ff9ec0', '#d65282', '#f7cf54'],
+  innerColors: ['#ffd4e3', '#f294b0', '#b54a6b'],
+  decor: 'blossom-pastry',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 267,
+  series: 'chinesesweet',
+  name: '豆面驴打滚',
+  bagTitle: '豆面驴打滚',
+  bagSubtitle: 'SOYBEAN ROLL',
+  bagStamp: '软糯',
+  tag: '软糯',
+  prompt: '拉开裹满熟黄豆粉的红豆旋涡糯米卷',
+  tip: '超长拉丝糯米缠绕着深红绵密豆沙',
+  fill: '853838',
+  mode: 'cake',
+  hit: 'mochi',
+  rub: 'stretch',
+  delay: 158, radius: 56, memory: .78, flex: 1.04, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#f5d98c', '#c99838', '#8c5e14', '#6b2828'],
+  innerColors: ['#f7e4b8', '#b8685c', '#5e1e1e'],
+  decor: 'roll-cake',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 11
+ },
+ {
+  id: 268,
+  series: 'chinesesweet',
+  name: '艾草流心青团',
+  bagTitle: '艾草青团',
+  bagSubtitle: 'QINGTUAN',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '捏开油亮翡翠艾草糯皮，挤出流心蛋黄',
+  tip: '青草香气伴着金色咸蛋肉松流沙',
+  fill: 'f7bc2b',
+  mode: 'egg',
+  hit: 'mochi',
+  rub: 'yolk',
+  delay: 150, radius: 52, memory: .56, flex: .98, flow: .82,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#8ed468', '#3c8532', '#1a4718', '#ffcf3d'],
+  innerColors: ['#fff4bd', '#f7bc2b', '#b86f0a'],
+  decor: 'qingtuan',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 269,
+  series: 'chinesesweet',
+  name: '柿柿如意酥',
+  bagTitle: '柿柿如意酥',
+  bagSubtitle: 'PERSIMMON CAKE',
+  bagStamp: '爆浆',
+  tag: '爆浆',
+  prompt: '按开霜糖朱红小柿子，流出香甜蜜柿泥',
+  tip: '翠绿柿蒂下的果肉软糯晶莹拉丝',
+  fill: 'f57828',
+  mode: 'peach',
+  hit: 'fruit',
+  rub: 'honey',
+  delay: 156, radius: 52, memory: .48, flex: .88, flow: .88,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffbd75', '#eb5e1a', '#9c2d08', '#386e28'],
+  innerColors: ['#ffdbad', '#f57828', '#a83c0c'],
+  decor: 'persimmon',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 9
+ },
+ {
+  id: 270,
+  series: 'chinesesweet',
+  name: '冰滑杏仁豆腐',
+  bagTitle: '杏仁豆腐',
+  bagSubtitle: 'ALMOND JELLY',
+  bagStamp: '果冻',
+  tag: '果冻',
+  prompt: '轻颤乳白冰凉杏仁冻，按出清爽奶滑感',
+  tip: '晶莹桂花糖露衬托嫩白豆腐般Q弹',
+  fill: 'fff8eb',
+  mode: 'jelly',
+  hit: 'milk',
+  rub: 'slime',
+  delay: 136, radius: 56, memory: .22, flex: 1.24, flow: .68,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffffff', '#f5f0e6', '#d4c9b8', '#f2b838'],
+  innerColors: ['#ffffff', '#fff8eb', '#d9ceb8'],
+  decor: 'mung-cake',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 6
+ },
+ {
+  id: 271,
+  series: 'chinesesweet',
+  name: '糖雪球山楂',
+  bagTitle: '糖雪球山楂',
+  bagSubtitle: 'FROSTED HAW',
+  bagStamp: '糖霜',
+  tag: '糖霜',
+  prompt: '捏碎松脆白雪糖霜壳，挤出酸甜红果',
+  tip: '咯吱咯吱糖粉掉落露出绯红山楂肉',
+  fill: 'cf3238',
+  mode: 'tanghulu',
+  hit: 'crystal',
+  rub: 'juice',
+  delay: 148, radius: 44, memory: .26, flex: .54, flow: .74,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffffff', '#f2e8eb', '#cf3238', '#7d141a'],
+  innerColors: ['#ffbfbe', '#cf3238', '#7a1218'],
+  decor: 'dragon-candy',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 16
+ },
+ {
+  id: 272,
+  series: 'chinesesweet',
+  name: '酥脆芝麻官糖',
+  bagTitle: '芝麻官糖',
+  bagSubtitle: 'SESAME CRISP',
+  bagStamp: '硬脆',
+  tag: '硬脆',
+  prompt: '沿着白芝麻脆糖棒折断，听清脆咔啦声',
+  tip: '琥珀糖衣裹着满满烤香白芝麻',
+  fill: 'e8c884',
+  mode: 'bar',
+  hit: 'snap',
+  rub: 'crumb',
+  delay: 148, radius: 46, memory: .18, flex: .42, flow: .18,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#fffef5', '#e8c474', '#a37528', '#fffbf0'],
+  innerColors: ['#fffbe6', '#e8c884', '#9e762c'],
+  decor: 'dragon-candy',
+  zoneStyle: 'cluster',
+  zoneCount: 4,
+  texture: 17
+ },
+ {
+  id: 273,
+  series: 'chinesesweet',
+  name: '桂花定胜糕',
+  bagTitle: '桂花定胜糕',
+  bagSubtitle: 'DINGSHENG CAKE',
+  bagStamp: '松软',
+  tag: '松软',
+  prompt: '轻按淡粉印花米糕，感受蓬松微弹手感',
+  tip: '红曲米粉香混着细腻豆沙软绵绵',
+  fill: 'e896a8',
+  mode: 'bun',
+  hit: 'foam',
+  rub: 'honey',
+  delay: 162, radius: 56, memory: .44, flex: .92, flow: .2,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#fff2f5', '#f2a4b5', '#c4647a', '#f7cf52'],
+  innerColors: ['#ffe3ea', '#e896a8', '#a84f64'],
+  decor: 'snow-mooncake',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 12
+ },
+ {
+  id: 274,
+  series: 'chinesesweet',
+  name: '宫廷茯苓夹饼',
+  bagTitle: '茯苓夹饼',
+  bagSubtitle: 'FULING WAFER',
+  bagStamp: '薄脆',
+  tag: '薄脆',
+  prompt: '轻捏蝉翼雪白印花薄饼，挤出核桃蜂蜜',
+  tip: '像纸一样薄脆的饼皮伴着脆核桃香',
+  fill: 'd9a45c',
+  mode: 'palm',
+  hit: 'flake',
+  rub: 'honey',
+  delay: 146, radius: 48, memory: .22, flex: .46, flow: .34,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffffff', '#f5f0e8', '#d9cbb8', '#a86b24'],
+  innerColors: ['#fff4d6', '#d9a45c', '#8f5c1a'],
+  decor: 'mooncake',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 15
+ }
+]);
+
+// 25 extra squishies: chinesesweet part 2 (中式酥点, 275..279) & cosmos (宇宙秘境, 280..299).
+registerExtraItems([
+ // === chinesesweet · 中式酥点 (part 2: 275..279) ===
+ {
+  id: 275,
+  series: 'chinesesweet',
+  name: '石磨芝麻糊碗',
+  bagTitle: '芝麻糊碗',
+  bagSubtitle: 'SESAME SOUP',
+  bagStamp: '浓稠',
+  tag: '浓稠',
+  prompt: '搅动乌亮丝滑黑芝麻糊，拉出白玉拉花',
+  tip: '浓稠如墨玉的坚果糊缓慢流转超解压',
+  fill: '45404a',
+  mode: 'soup',
+  hit: 'squish',
+  rub: 'slime',
+  delay: 156, radius: 56, memory: .58, flex: .92, flow: .86,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: true, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#6e6975', '#2e2933', '#141117', '#fffaf0'],
+  innerColors: ['#827a8c', '#45404a', '#1c1821'],
+  decor: 'pear-stew',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 276,
+  series: 'chinesesweet',
+  name: '虎皮芋泥卷',
+  bagTitle: '虎皮芋泥卷',
+  bagSubtitle: 'TARO TIGER ROLL',
+  bagStamp: '奶霜',
+  tag: '奶霜',
+  prompt: '按压焦黄虎皮蛋糕卷，挤出紫薯芋泥',
+  tip: '柔软蛋皮裹着满满拉丝淡紫厚芋泥',
+  fill: 'b084d9',
+  mode: 'taro',
+  hit: 'foam',
+  rub: 'cream',
+  delay: 156, radius: 56, memory: .58, flex: 1.04, flow: .34,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffe69e', '#d68f2b', '#7d440e', '#a874d6'],
+  innerColors: ['#f3e6ff', '#b084d9', '#6e429c'],
+  decor: 'roll-cake',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 10
+ },
+ {
+  id: 277,
+  series: 'chinesesweet',
+  name: '咸酥蟹壳黄',
+  bagTitle: '咸酥蟹壳黄',
+  bagSubtitle: 'CRAB SHELL BUN',
+  bagStamp: '起酥',
+  tag: '起酥',
+  prompt: '捏裂芝麻金黄酥壳，揉开香葱鲜肉馅',
+  tip: '像烤得金亮的小蟹壳一样酥脆掉渣',
+  fill: 'd99e42',
+  mode: 'spiral',
+  hit: 'flake',
+  rub: 'crumb',
+  delay: 154, radius: 48, memory: .22, flex: .48, flow: .26,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffe8ad', '#d98c24', '#85490b', '#fff5d6'],
+  innerColors: ['#ffedd6', '#d99e42', '#8f5914'],
+  decor: 'blossom-pastry',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 17
+ },
+ {
+  id: 278,
+  series: 'chinesesweet',
+  name: '软糯橘红糕',
+  bagTitle: '软糯橘红糕',
+  bagSubtitle: 'ORANGE MOCHI',
+  bagStamp: '果香',
+  tag: '果香',
+  prompt: '把晶透橘红糯米小方块慢慢揉到一起',
+  tip: '清甜金桔蜜香在软糯Q弹里散开',
+  fill: 'f58842',
+  mode: 'coconut',
+  hit: 'mochi',
+  rub: 'citrus',
+  delay: 148, radius: 42, memory: .54, flex: .96, flow: .38,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#ffd9bd', '#f58842', '#b84812', '#fff7eb'],
+  innerColors: ['#ffe6d4', '#f58842', '#b84c14'],
+  decor: 'mung-cake',
+  zoneStyle: 'grid',
+  zoneCount: 9,
+  texture: 8
+ },
+ {
+  id: 279,
+  series: 'chinesesweet',
+  name: '冰糖雪梨盅',
+  bagTitle: '冰糖雪梨盅',
+  bagSubtitle: 'PEAR STEW',
+  bagStamp: '清透',
+  tag: '清透',
+  prompt: '轻按琥珀清透雪梨盅，荡出甘甜冰露',
+  tip: '银耳枸杞飘在温润果冻汁里晃来晃去',
+  fill: 'f5d684',
+  mode: 'melon',
+  hit: 'ice',
+  rub: 'juice',
+  delay: 148, radius: 52, memory: .3, flex: .78, flow: 1.02,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: false,
+  shape: 'chinesePastry',
+  colors: ['#fffef0', '#f5d88c', '#ba8f34', '#d9382e'],
+  innerColors: ['#fffbe6', '#f5d684', '#bd9434'],
+  decor: 'pear-stew',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ // === cosmos · 宇宙秘境 (280..299) ===
+ {
+  id: 280,
+  series: 'cosmos',
+  name: '黑洞引力球',
+  bagTitle: '黑洞引力球',
+  bagSubtitle: 'BLACK HOLE',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '捏破暗夜吸积光环，搅开紫金引力流心',
+  tip: '暗黑星核里旋转着炙热霓虹光带',
+  fill: '7c4dff',
+  mode: 'egg',
+  hit: 'crystal',
+  rub: 'sparkle',
+  delay: 148, radius: 52, memory: .44, flex: .88, flow: .92,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#2b1b4d', '#11081f', '#040208', '#ff8c2e'],
+  innerColors: ['#ff9ed8', '#7c4dff', '#1a0a3d'],
+  decor: 'black-hole',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 281,
+  series: 'cosmos',
+  name: '土星光环球',
+  bagTitle: '土星光环球',
+  bagSubtitle: 'SATURN RING',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '敲碎半透星环脆壳，挤出流光星球奶芯',
+  tip: '冰蓝星环碎屑融入幻彩星云流心',
+  fill: '7ef6ff',
+  mode: 'egg',
+  hit: 'crystal',
+  rub: 'slime',
+  delay: 150, radius: 52, memory: .42, flex: .86, flow: .88,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#fff2d4', '#b894ff', '#382a7a', '#7ef6ff'],
+  innerColors: ['#e0ffff', '#7ef6ff', '#6a4dff'],
+  decor: 'saturn-ring',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ {
+  id: 282,
+  series: 'cosmos',
+  name: '月球陨石坑',
+  bagTitle: '月球陨石坑',
+  bagSubtitle: 'MOON CRATER',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '逐个按碎发光环形山，揉开银蓝月海芯',
+  tip: '微光粉尘在深空桌面闪着清冷星光',
+  fill: 'b8d8ff',
+  mode: 'camera',
+  hit: 'wax',
+  rub: 'crumb',
+  delay: 158, radius: 48, memory: .28, flex: .54, flow: .44,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#f5faff', '#b4c6e0', '#5a6b8c', '#d8f0ff'],
+  innerColors: ['#ffffff', '#b8d8ff', '#54739c'],
+  decor: 'moon-crater',
+  zoneStyle: 'cluster',
+  zoneCount: 5,
+  texture: 15
+ },
+ {
+  id: 283,
+  series: 'cosmos',
+  name: '深海霓虹水母',
+  bagTitle: '霓虹水母',
+  bagSubtitle: 'NEON JELLY',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '轻颤发光霓虹果冻体，看它回弹发亮',
+  tip: '青粉荧光触须随波动荡起层层光晕',
+  fill: 'ff70d8',
+  mode: 'jelly',
+  hit: 'jelly',
+  rub: 'slime',
+  delay: 132, radius: 58, memory: .2, flex: 1.28, flow: .72,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#d4ffff', '#70e8ff', '#6a38ff', '#ff70d8'],
+  innerColors: ['#ffe0f7', '#ff70d8', '#4228a8'],
+  decor: 'nebula-tower',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 6
+ },
+ {
+  id: 284,
+  series: 'cosmos',
+  name: '极光幻翼蝶',
+  bagTitle: '极光幻翼蝶',
+  bagSubtitle: 'AURORA WING',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '敲裂流光冰晶翅膜，释放细碎极光星尘',
+  tip: '冰脆声伴着闪耀微粒洒满暗夜桌面',
+  fill: '78ffdb',
+  mode: 'snow',
+  hit: 'crystal',
+  rub: 'sparkle',
+  delay: 148, radius: 52, memory: .28, flex: .64, flow: 1.08,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#e0fff8', '#6ee8ff', '#9c5eff', '#ff94e0'],
+  innerColors: ['#eafff9', '#78ffdb', '#5442d6'],
+  decor: 'nebula-tower',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 285,
+  series: 'cosmos',
+  name: '量子霓虹魔方',
+  bagTitle: '量子魔方',
+  bagSubtitle: 'QUANTUM CUBE',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '掰裂棱角分明的荧光魔方，释放电光浆',
+  tip: '每一格棱晶都在深空背景里闪闪发亮',
+  fill: '52f7ff',
+  mode: 'bar',
+  hit: 'crystal',
+  rub: 'fizz',
+  delay: 146, radius: 46, memory: .36, flex: .58, flow: .72,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#e6ffff', '#4df0ff', '#7d38ff', '#ff54c8'],
+  innerColors: ['#e0ffff', '#52f7ff', '#6b28d9'],
+  decor: 'neon-cube',
+  zoneStyle: 'grid',
+  zoneCount: 9,
+  texture: 10
+ },
+ {
+  id: 286,
+  series: 'cosmos',
+  name: '星尘流沙漏',
+  bagTitle: '星尘流沙漏',
+  bagSubtitle: 'STAR HOURGLASS',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '轻弹玻璃沙漏听叮当声，搅动璀璨星沙',
+  tip: '内含闪亮星珠与流光冰气泡不断上浮',
+  fill: 'd4a6ff',
+  mode: 'ramune',
+  hit: 'ice',
+  rub: 'sparkle',
+  delay: 146, radius: 54, memory: .26, flex: .8, flow: 1.2,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#ffeed0', '#9688ff', '#382a7a', '#7cf6ff'],
+  innerColors: ['#fff2ff', '#d4a6ff', '#4b38b5'],
+  decor: 'star-hourglass',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ {
+  id: 287,
+  series: 'cosmos',
+  name: '暗夜荧光露珠',
+  bagTitle: '荧光露珠',
+  bagSubtitle: 'GLOW DROP',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '捏弹剔透荧光露珠，炸开幽蓝闪粉泥',
+  tip: '软弹透明凝胶里藏着流动银河光点',
+  fill: '6cf0ff',
+  mode: 'jelly',
+  hit: 'pop',
+  rub: 'slime',
+  delay: 134, radius: 54, memory: .24, flex: 1.2, flow: .92,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#f0ffff', '#66e8ff', '#2852cc', '#b88aff'],
+  innerColors: ['#e8ffff', '#6cf0ff', '#2f3fa8'],
+  decor: 'cosmos-orb',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 6
+ },
+ {
+  id: 288,
+  series: 'cosmos',
+  name: '赛博霓虹心',
+  bagTitle: '赛博霓虹心',
+  bagSubtitle: 'CYBER HEART',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '按破切面霓虹晶心，涌出粉青镭射流心',
+  tip: '粉紫与青蓝撞色辉光越揉越绚丽',
+  fill: 'ff5cd6',
+  mode: 'egg',
+  hit: 'crystal',
+  rub: 'sparkle',
+  delay: 148, radius: 50, memory: .38, flex: .78, flow: .86,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#ffe6f9', '#ff5cd6', '#5e28d9', '#52f7ff'],
+  innerColors: ['#ffe6fc', '#ff5cd6', '#38d9f5'],
+  decor: 'cyber-heart',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 289,
+  series: 'cosmos',
+  name: '星际陨石脆砖',
+  bagTitle: '陨石脆砖',
+  bagSubtitle: 'METEOR BRICK',
+  bagStamp: '夜光',
+  tag: '夜光',
+  prompt: '掰碎曜石脆外壳，露出滚烫熔岩紫金光',
+  tip: '暗夜脆壳缝隙里渗出闪耀星核熔浆',
+  fill: 'ff8842',
+  mode: 'bar',
+  hit: 'snap',
+  rub: 'crumb',
+  delay: 158, radius: 48, memory: .28, flex: .48, flow: .54,
+  noPouch: true, unbaggable: false, dark: true, lightLabel: true, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#5c4f75', '#2a2238', '#110d1a', '#ff8842'],
+  innerColors: ['#ffd873', '#ff8842', '#7c28d9'],
+  decor: 'meteor-brick',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 16
+ },
+ {
+  id: 290,
+  series: 'cosmos',
+  name: '银河琉璃弹珠',
+  bagTitle: '银河弹珠',
+  bagSubtitle: 'GALAXY MARBLE',
+  bagStamp: '弹珠',
+  tag: '弹珠',
+  prompt: '晃动暗夜银河弹珠袋，听清脆玻璃碰撞',
+  tip: '发光波珠在紫蓝星云里不断滚撞起泡',
+  fill: '9e8cff',
+  mode: 'ramune',
+  hit: 'ice',
+  rub: 'sparkle',
+  delay: 146, radius: 56, memory: .25, flex: .8, flow: 1.24,
+  noPouch: false, unbaggable: false, dark: true, lightLabel: true, marble: true, sparkles: true,
+  shape: 'fizzyPouch',
+  colors: ['#7c6eff', '#382a8c', '#120b38', '#ff8ce0'],
+  innerColors: ['#e0dcff', '#9e8cff', '#2b1e7a'],
+  decor: 'cosmic-soda',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 6
+ },
+ {
+  id: 291,
+  series: 'cosmos',
+  name: '极光汽水弹珠',
+  bagTitle: '极光汽水',
+  bagSubtitle: 'AURORA SODA',
+  bagStamp: '弹珠',
+  tag: '弹珠',
+  prompt: '按开弹珠碰撞起泡，搅起冰爽彩虹汽水',
+  tip: '玻璃珠滚过层层细密青粉气泡浪',
+  fill: '72f2e8',
+  mode: 'ramune',
+  hit: 'ice',
+  rub: 'fizz',
+  delay: 144, radius: 56, memory: .25, flex: .8, flow: 1.28,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: true, sparkles: true,
+  shape: 'fizzyPouch',
+  colors: ['#e6fffd', '#7cf0eb', '#5e8eff', '#ff9ed8'],
+  innerColors: ['#f0ffff', '#72f2e8', '#4f7aff'],
+  decor: 'cosmic-soda',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 6
+ },
+ {
+  id: 292,
+  series: 'cosmos',
+  name: '独角兽星云塔',
+  bagTitle: '独角兽星云',
+  bagSubtitle: 'UNICORN NEBULA',
+  bagStamp: '奶霜',
+  tag: '奶霜',
+  prompt: '轻捏粉紫渐变螺旋塔，揉开棉花糖星云',
+  tip: '如云似雾的幻彩糖霜软绵拉丝',
+  fill: 'e8a8ff',
+  mode: 'taro',
+  hit: 'foam',
+  rub: 'cream',
+  delay: 148, radius: 56, memory: .56, flex: 1.08, flow: .34,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#ffedf9', '#f2a8f5', '#96b8ff', '#fff0a8'],
+  innerColors: ['#fff2ff', '#e8a8ff', '#82d4ff'],
+  decor: 'nebula-tower',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 7
+ },
+ {
+  id: 293,
+  series: 'cosmos',
+  name: '幻彩海螺珠',
+  bagTitle: '幻彩海螺珠',
+  bagSubtitle: 'OPAL CONCH',
+  bagStamp: '珍珠',
+  tag: '珍珠',
+  prompt: '捏亮虹彩星光珍珠球，揉出细闪珠母液',
+  tip: '粉蓝渐变贝母光晕在指间滑来滑去',
+  fill: 'd9c8ff',
+  mode: 'scallop',
+  hit: 'pearl',
+  rub: 'sparkle',
+  delay: 152, radius: 48, memory: .34, flex: .64, flow: .78,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#ffffff', '#ffd4ec', '#b0e6ff', '#d4b8ff'],
+  innerColors: ['#fffaff', '#d9c8ff', '#8cd4f5'],
+  decor: 'cosmos-orb',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 294,
+  series: 'cosmos',
+  name: '龙晶琥珀蛋',
+  bagTitle: '龙晶琥珀蛋',
+  bagSubtitle: 'DRAGON AMBER',
+  bagStamp: '水晶',
+  tag: '水晶',
+  prompt: '敲裂金红龙鳞琥珀壳，挤出璀璨蜜晶芯',
+  tip: '温润蜂蜜琉璃感混着熠熠细金闪粉',
+  fill: 'f59e2e',
+  mode: 'egg',
+  hit: 'crystal',
+  rub: 'honey',
+  delay: 154, radius: 50, memory: .38, flex: .72, flow: .84,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#fff2ba', '#eb8824', '#85300a', '#ffd452'],
+  innerColors: ['#fff6cc', '#f59e2e', '#9e420e'],
+  decor: 'meteor-brick',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 10
+ },
+ {
+  id: 295,
+  series: 'cosmos',
+  name: '冰川极光棱晶',
+  bagTitle: '极光棱晶',
+  bagSubtitle: 'GLACIER PRISM',
+  bagStamp: '冰晶',
+  tag: '冰晶',
+  prompt: '清脆敲碎冰透极光棱柱，溅满细闪碎冰',
+  tip: '剔透棱面反射彩虹冰蓝光斑',
+  fill: '8cebff',
+  mode: 'snow',
+  hit: 'ice',
+  rub: 'sparkle',
+  delay: 146, radius: 52, memory: .24, flex: .58, flow: 1.12,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#ffffff', '#a8f2ff', '#528aff', '#d4a8ff'],
+  innerColors: ['#f0ffff', '#8cebff', '#4a7aff'],
+  decor: 'neon-cube',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 8
+ },
+ {
+  id: 296,
+  series: 'cosmos',
+  name: '星云流星球',
+  bagTitle: '星云流星球',
+  bagSubtitle: 'COMET ORB',
+  bagStamp: '水晶',
+  tag: '水晶',
+  prompt: '捏开粉紫流星光环，释放炫彩星屑泥',
+  tip: '环带闪粉与奶油紫云融成绝美漩涡',
+  fill: 'f594d4',
+  mode: 'egg',
+  hit: 'crystal',
+  rub: 'slime',
+  delay: 148, radius: 52, memory: .44, flex: .88, flow: .86,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#fff2fa', '#f294d4', '#8c7aff', '#7ce8ff'],
+  innerColors: ['#ffe6f5', '#f594d4', '#7d7aff'],
+  decor: 'saturn-ring',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 7
+ },
+ {
+  id: 297,
+  series: 'cosmos',
+  name: '星海棉花云',
+  bagTitle: '星海棉花云',
+  bagSubtitle: 'CLOUD NEBULA',
+  bagStamp: '绵云',
+  tag: '绵云',
+  prompt: '深压粉蓝棉花糖云朵，看它慢慢蓬松鼓起',
+  tip: '像揉捏整片晨曦云彩般轻盈拉丝',
+  fill: 'b8e6ff',
+  mode: 'bun',
+  hit: 'foam',
+  rub: 'stretch',
+  delay: 158, radius: 60, memory: .54, flex: 1.16, flow: .24,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#ffffff', '#ffdcf2', '#a8d8ff', '#fff2b8'],
+  innerColors: ['#fff5fc', '#b8e6ff', '#d4a8ff'],
+  decor: 'cosmos-orb',
+  zoneStyle: 'none',
+  zoneCount: 0,
+  texture: 7
+ },
+ {
+  id: 298,
+  series: 'cosmos',
+  name: '星辰玉璧佩',
+  bagTitle: '星辰玉璧佩',
+  bagSubtitle: 'JADE MEDALLION',
+  bagStamp: '琉璃',
+  tag: '琉璃',
+  prompt: '轻敲碧透星纹玉璧，揉开翡翠细闪胶',
+  tip: '温润青玉光泽中飘荡细碎金粉星点',
+  fill: '6ce6b8',
+  mode: 'camera',
+  hit: 'crystal',
+  rub: 'sparkle',
+  delay: 152, radius: 48, memory: .28, flex: .62, flow: .52,
+  noPouch: true, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#ebfff5', '#68d9b0', '#1c785c', '#ffe475'],
+  innerColors: ['#e3fff2', '#6ce6b8', '#228060'],
+  decor: 'sun-emblem',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 9
+ },
+ {
+  id: 299,
+  series: 'cosmos',
+  name: '黄金太阳徽章',
+  bagTitle: '黄金太阳徽',
+  bagSubtitle: 'SOLAR EMBLEM',
+  bagStamp: '耀金',
+  tag: '耀金',
+  prompt: '按破灿金太阳晶核，释放暖琥珀流心光',
+  tip: '耀眼金箔辉光与蜜糖浆融成灿烂星辉',
+  fill: 'ffc436',
+  mode: 'egg',
+  hit: 'crystal',
+  rub: 'honey',
+  delay: 150, radius: 52, memory: .36, flex: .68, flow: .86,
+  noPouch: false, unbaggable: false, dark: false, lightLabel: false, marble: false, sparkles: true,
+  shape: 'cosmosArtifact',
+  colors: ['#fffce0', '#ffd442', '#cc7a0e', '#ff8826'],
+  innerColors: ['#fffbe6', '#ffc436', '#c46c0a'],
+  decor: 'sun-emblem',
+  zoneStyle: 'center',
+  zoneCount: 1,
+  texture: 9
+ }
+]);
+
 // Liquid is stored as finite parcels. Only a newly opened pocket releases more.
 // A smooth surface is reconstructed from the parcels after the contact solve.
 const N=216,NN=N*N,field=()=>new Float32Array(NN);
@@ -9868,7 +12805,7 @@ function startGame(id){
  if(scene)for(let a of [scene.food,scene.baseFood,scene.back,scene.film])if(a&&a.el&&a.el.dispose)a.el.dispose();
  index=id;recipe=recipes[id];mode=recipe.mode;hard=hardModes.has(mode);
  let meta=getMeta(id);
- const bc=typeof BUILTIN_COUNT==='number'?BUILTIN_COUNT:200;
+ const bc=typeof BUILTIN_COUNT==='number'?BUILTIN_COUNT:300;
  if(id<bc){
   diyState.shellImg=null;diyState.innerImg=null;diyState.shellHex=''
  }else if(meta&&meta.series==='diy'){
@@ -12152,7 +15089,7 @@ $('studioSave').onclick=()=>{
  write('fillHex','');write('thread',cfg.thread);write('bubbles',cfg.bubbles);write('viscosity',cfg.viscosity);
  showDiy();
  buildNav();
- $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/茶点/宇宙）';
  choose(newId);
  notify('已保存「'+label+'」，开捏吧！')
 };
@@ -12331,7 +15268,7 @@ $('back').onclick=closeShelf;
 $('album').onclick=()=>{
  closeToppings(true);mirrCancel();
  $('play').hidden=true;$('shelf').hidden=false;
- $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/茶点/宇宙）';
  $('shelfSearch').value='';
  buildNav();
  shelf(getItemSeries(index).key)
@@ -12354,7 +15291,7 @@ document.onkeydown=e=>{
 };
 restoreCustomSlimes();
 buildNav();
-$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/茶点/宇宙）';
 const savedLast=read('last');
 const parsedLast=savedLast!==undefined&&savedLast!==null&&savedLast!==''?Number(savedLast):NaN;
 const initialIndex=Number.isInteger(parsedLast)&&parsedLast>=0&&parsedLast<items.length?parsedLast:32;

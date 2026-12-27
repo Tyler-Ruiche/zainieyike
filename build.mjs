@@ -11,7 +11,7 @@ for(const name of readdirSync('audio').filter(f=>f.endsWith('.wav')).sort()){
  recordings[id]=data.subarray(44).toString('base64');
  durations[id]=Math.ceil((data.length-44)*1000/44100)
 }
-const extraKeys=['catalogExtra1.js','catalogExtra2.js','catalogExtra3.js','catalogExtra4.js','catalogExtra5.js','catalogExtra6.js','extraArtLib.js'].flatMap(f=>
+const extraKeys=['catalogExtra1.js','catalogExtra2.js','catalogExtra3.js','catalogExtra4.js','catalogExtra5.js','catalogExtra6.js','catalogExtra7.js','catalogExtra8.js','catalogExtra9.js','catalogExtra10.js','extraArtLib.js'].flatMap(f=>
  Array.from(read(f).matchAll(/(?:hit|rub)\s*:\s*['"](\w+)['"]/g),m=>m[1])
 );
 for(const key of new Set(['down','up',...Array.from(read('materials.js').matchAll(/\['\w+','(\w+)','(\w+)',\d+,/g),m=>m.slice(1)).flat(),...extraKeys])){
@@ -21,7 +21,7 @@ function assemble(names){
  return 'const soundLength='+JSON.stringify(durations)+';\n'+names.map(f=>read(f+'.js')).join('\n')
   .replace('/* recordings */ {}',()=>JSON.stringify(recordings))
 }
-const shared=['art','diyMedia','food','materials','extraArtLib','catalogExtra1','catalogExtra2','catalogExtra3','catalogExtra4','catalogExtra5','catalogExtra6','liquid','toppings'];
+const shared=['art','diyMedia','food','materials','extraArtLib','catalogExtra1','catalogExtra2','catalogExtra3','catalogExtra4','catalogExtra5','catalogExtra6','catalogExtra7','catalogExtra8','catalogExtra9','catalogExtra10','liquid','toppings'];
 const web=assemble(['browser',...shared,'samples','feedback','physics','analytics','game']);
 const html=read('page.html').replace('/* styles */',()=>read('ui.css')).replace('/* game */',()=>"'use strict';\n"+web);
 mkdirSync('GitHub Pages',{recursive:true});

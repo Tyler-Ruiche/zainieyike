@@ -117,7 +117,7 @@ Page({
     seriesTabs: [],
     activeSeriesKey: 'all',
     searchQuery: '',
-    searchPlaceholder: '搜200款名称或标签（夜光/雪糕）',
+    searchPlaceholder: '搜300款名称或标签（夜光/茶点/宇宙）',
     shelfScore: '',
     filteredCount: 0,
     visibleCards: [],
@@ -215,7 +215,7 @@ Page({
   },
 
   onShareTimeline() {
-    const total = this._engine ? this._engine.getItemsMeta().length : 200;
+    const total = this._engine ? this._engine.getItemsMeta().length : 300;
     return {
       title: '再捏一颗 · ' + total + '款电子脆皮捏捏乐'
     };
@@ -321,7 +321,7 @@ Page({
       this.setData({
         toppings,
         hapticText,
-        searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/雪糕）'
+        searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/茶点/宇宙）'
       });
 
       engine.start(startId);
@@ -603,7 +603,7 @@ Page({
       seriesTabs: tabs,
       activeSeriesKey: activeKey,
       searchQuery: '',
-      searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/雪糕）'
+      searchPlaceholder: '搜' + meta.length + '款名称或标签（夜光/茶点/宇宙）'
     });
     this._renderShelf(activeKey, '');
   },

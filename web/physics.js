@@ -394,7 +394,7 @@ function startGame(id){
  if(scene)for(let a of [scene.food,scene.baseFood,scene.back,scene.film])if(a&&a.el&&a.el.dispose)a.el.dispose();
  index=id;recipe=recipes[id];mode=recipe.mode;hard=hardModes.has(mode);
  let meta=getMeta(id);
- const bc=typeof BUILTIN_COUNT==='number'?BUILTIN_COUNT:200;
+ const bc=typeof BUILTIN_COUNT==='number'?BUILTIN_COUNT:300;
  if(id<bc){
   diyState.shellImg=null;diyState.innerImg=null;diyState.shellHex=''
  }else if(meta&&meta.series==='diy'){
